@@ -1,0 +1,123 @@
+"""FAYAZ AI trainable, explainable 3-class logistic model.
+Uses only Python standard library. Not an execution system or a profitability guarantee.
+"""
+import json, math, os, time
+
+MODEL_PATH = os.getenv("FAYAZ_MODEL_PATH", "/tmp/fayaz_ai_model.json")
+FEATURE_NAMES = ["ret1", "ret3", "ret6", "ema_gap", "rsi14", "range_pct", "volume_ratio"]
+
+def _ema(values, period):
+    if len(values) < period: return []
+    k = 2.0 / (period + 1)
+    v = sum(values[:period]) / period
+    out = [None] * (period - 1) + [v]
+    for x in values[period:]:
+        v = x * k + v * (1-k); out.append(v)
+    return out
+
+def _features(rows, i):
+    closes = [float(r[4]) for r in rows[:i+1]]
+    if len(closes) < 30: return None
+    c = closes[-1]
+    if c <= 0: return None
+    e9, e20 = _ema(closes, 9), _ema(closes, 20)
+    if not e9 or not e20: return None
+    changes = [closes[j]/closes[j-1]-1 for j in range(1,len(closes)) if closes[j-1]]
+    if len(changes) < 20: return None
+    gains = [max(x,0) for x in changes[-14:]]
+    losses = [max(-x,0) for x in changes[-14:]]
+    ag, al = sum(gains)/14, sum(losses)/14
+    rsi = 100 if al == 0 else 100-100/(1+ag/al)
+    recent = rows[max(0,i-19):i+1]
+    hi=max(float(r[2]) for r in recent); lo=min(float(r[3]) for r in recent)
+    vols=[max(0,float(r[5] or 0)) for r in recent]
+    avgvol=sum(vols[:-1])/max(1,len(vols)-1)
+    vr=vols[-1]/avgvol if avgvol>0 else 1.0
+    return [
+        max(-0.05,min(0.05,closes[-1]/closes[-2]-1)),
+        max(-0.10,min(0.10,closes[-1]/closes[-4]-1)),
+        max(-0.15,min(0.15,closes[-1]/closes[-7]-1)),
+        max(-0.03,min(0.03,(e9[-1]-e20[-1])/c)),
+        (rsi-50)/50,
+        max(0,min(0.10,(hi-lo)/c)),
+        max(0,min(5,vr))/5
+    ]
+
+def _softmax(z):
+    m=max(z); ex=[math.exp(max(-40,min(40,x-m))) for x in z]; s=sum(ex)
+    return [x/s for x in ex]
+
+def train(rows, horizon=3, threshold=0.0005, epochs=320):
+    samples=[]
+    for i in range(35, len(rows)-horizon):
+        f=_features(rows,i)
+        if f is None: continue
+        a=float(rows[i][4]); b=float(rows[i+horizon][4])
+        if a<=0: continue
+        ret=b/a-1
+        label=2 if ret>threshold else 0 if ret < -threshold else 1
+        samples.append((f,label))
+    if len(samples)<150:
+        raise ValueError("At least 150 labelled examples are required; load more historical candles.")
+    cut=max(100,int(len(samples)*0.8))
+    cut=min(cut,len(samples)-30)
+    trainset,testset=samples[:cut],samples[cut:]
+    means=[sum(x[0][j] for x in trainset)/len(trainset) for j in range(len(FEATURE_NAMES))]
+    stds=[]
+    for j,m in enumerate(means):
+        v=sum((x[0][j]-m)**2 for x in trainset)/len(trainset)
+        stds.append(math.sqrt(v) or 1.0)
+    def norm(f): return [(f[j]-means[j])/stds[j] for j in range(len(f))]
+    xs=[norm(x[0]) for x in trainset]; ys=[x[1] for x in trainset]
+    counts=[ys.count(k) for k in range(3)]
+    # Class-balanced, batch gradient descent for multinomial logistic regression.
+    weights=[[0.0]*(len(FEATURE_NAMES)+1) for _ in range(3)]
+    lr=0.08; reg=0.002
+    for epoch in range(epochs):
+        grads=[[0.0]*(len(FEATURE_NAMES)+1) for _ in range(3)]
+        for x,y in zip(xs,ys):
+            xx=[1.0]+x
+            p=_softmax([sum(w*v for w,v in zip(row,xx)) for row in weights])
+            sample_weight=len(ys)/(3*max(1,counts[y]))
+            for k in range(3):
+                err=(p[k]-(1 if y==k else 0))*sample_weight
+                for j,v in enumerate(xx): grads[k][j]+=err*v
+        for k in range(3):
+            for j in range(len(weights[k])):
+                g=grads[k][j]/len(xs)+(reg*weights[k][j] if j else 0)
+                weights[k][j]-=lr*g
+    correct=0; pred_counts=[0,0,0]; class_correct=[0,0,0]
+    for f,y in testset:
+        xx=[1.0]+norm(f); p=_softmax([sum(w*v for w,v in zip(row,xx)) for row in weights])
+        pred=max(range(3),key=lambda k:p[k]); pred_counts[pred]+=1
+        if pred==y: correct+=1; class_correct[y]+=1
+    recalls=[class_correct[k]/max(1,sum(1 for _,y in testset if y==k)) for k in range(3)]
+    model={"version":"FAYAZ-ML-1","created_at":int(time.time()),"features":FEATURE_NAMES,
+        "means":means,"stds":stds,"weights":weights,"classes":["BEARISH","NEUTRAL","BULLISH"],
+        "horizon_candles":horizon,"label_threshold":threshold,"train_samples":len(trainset),
+        "test_samples":len(testset),"class_counts":counts,"test_accuracy":correct/len(testset),
+        "balanced_accuracy":sum(recalls)/3,"test_class_counts":pred_counts}
+    os.makedirs(os.path.dirname(MODEL_PATH) or ".",exist_ok=True)
+    tmp=MODEL_PATH+".tmp"
+    with open(tmp,"w",encoding="utf-8") as f: json.dump(model,f)
+    os.replace(tmp,MODEL_PATH)
+    return {k:model[k] for k in ("version","train_samples","test_samples","class_counts","test_class_counts","test_accuracy","balanced_accuracy","created_at")}
+
+def load_model():
+    try:
+        with open(MODEL_PATH,encoding="utf-8") as f: return json.load(f)
+    except (OSError,ValueError): return None
+
+def predict(rows):
+    model=load_model()
+    if not model: return {"available":False,"reason":"Model not trained yet"}
+    f=_features(rows,len(rows)-1) if rows else None
+    if f is None: return {"available":False,"reason":"Not enough candles for ML features"}
+    x=[(f[j]-model["means"][j])/(model["stds"][j] or 1) for j in range(len(f))]
+    xx=[1.0]+x
+    p=_softmax([sum(w*v for w,v in zip(row,xx)) for row in model["weights"]])
+    k=max(range(3),key=lambda z:p[z])
+    return {"available":True,"model_version":model["version"],"prediction":model["classes"][k],
+        "probabilities":{model["classes"][j]:round(p[j],4) for j in range(3)},
+        "test_accuracy":round(model["test_accuracy"],4),"balanced_accuracy":round(model["balanced_accuracy"],4),
+        "trained_at":model["created_at"],"horizon_candles":model["horizon_candles"]}
