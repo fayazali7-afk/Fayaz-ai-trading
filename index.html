@@ -92,6 +92,9 @@ body{background:radial-gradient(ellipse at 50% -12%,#063d7b 0,transparent 43%),l
 @media(max-width:520px){.wrap{padding-left:10px;padding-right:10px}.analysis{grid-template-columns:repeat(3,minmax(0,1fr))}.signal{padding:8px}.signal strong{font-size:12px}.signal em{font-size:8px}.console{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.metric{padding:8px}.metric strong{font-size:15px}.riskgrid{gap:6px}.risk{padding:8px}.compact-module>summary{padding:12px;font-size:11px}}
 @media(max-width:360px){.analysis{grid-template-columns:1fr}.console{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
+
+.optionboard-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}.optionboard-head b{display:block;color:#d9efff;font-size:12px;letter-spacing:.8px}.optionboard-head small{display:block;color:var(--muted);font-size:10px;margin-top:5px}.optionbadge{border:1px solid #48709b;border-radius:99px;padding:7px 11px;font-size:10px;font-weight:900;color:#c7ddf5;background:#0a2344}.optioncards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.optioncard{min-width:0;border:1px solid #1765a5;border-radius:14px;padding:12px;background:linear-gradient(155deg,#09294b,#061326);box-shadow:inset 0 0 22px #007bff12}.optioncard.ce{border-top:3px solid #00e69a}.optioncard.pe{border-top:3px solid #ff426b}.optiontop{display:flex;align-items:center;justify-content:space-between;color:#f4f9ff}.optiontop>b{font-size:20px}.sidepill{font-size:9px;font-weight:900;letter-spacing:.6px;color:#a9c8e9}.ce .optiontop>b,.ce .optionprice{color:#00e69a}.pe .optiontop>b,.pe .optionprice{color:#ff6382}.optioncontract{font-size:11px;font-weight:900;overflow-wrap:anywhere;margin-top:12px;min-height:30px;color:#e6f3ff}.optionprice{font-size:clamp(21px,5vw,28px);font-weight:950;margin-top:4px}.optionmeta{font-size:10px;color:var(--muted);margin:4px 0 12px}.optionstats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.optionstats>div{background:#041020;border:1px solid #173b61;border-radius:8px;padding:8px;min-width:0}.optionstats small{display:block;color:#88a8c9;font-size:8px}.optionstats b{display:block;font-size:11px;margin-top:4px;overflow-wrap:anywhere;color:#edf7ff}.optionfoot{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:11px}.optionfoot span{font-size:9px;color:#b6cbe1}.optionfoot button{border:1px solid #2c6799;border-radius:8px;padding:8px 9px;background:#0b315a;color:#dff3ff;font-size:9px;font-weight:900}.optionfoot button:disabled{opacity:.4}.optionrisk{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;background:#061a30;border:1px solid #194a76;border-radius:10px;padding:10px;margin-top:10px;font-size:10px}.optionrisk b{color:#00d9ff}.optionrisk span{color:#b8cbe0}@media(max-width:380px){.optioncards{grid-template-columns:1fr}.optionstats{grid-template-columns:repeat(3,minmax(0,1fr))}.optionfoot{align-items:flex-start;flex-direction:column}}
+
 </style>
 </head>
 <body>
@@ -152,19 +155,16 @@ body{background:radial-gradient(ellipse at 50% -12%,#063d7b 0,transparent 43%),l
 <p class="note" id="advIndicators">EMA9/20 · VWAP · RSI14 · MACD · ADX · ATR · Supertrend · Relative Volume · CPR · Swing S/R</p>
 <p class="note" id="advReasons">The algorithm waits for a completed 5-minute candle and confirmed 15-minute trend. No broker order is sent.</p>
 </div></section>
-<section class="section"><h2 class="sectitle">◈ LIVE OPTION CONTRACT PICKER</h2><div class="panel">
-<div class="analysis">
-<div class="signal"><small>RECOMMENDED CONTRACT</small><strong id="optionContract">WAIT</strong><em id="optionReason">Algorithm signal confirmed ஆன பிறகு option-chain scan நடக்கும்.</em></div>
-<div class="signal"><small>EXPIRY / STRIKE</small><strong id="optionExpiry">—</strong><em id="optionStrike">No contract selected</em></div>
-<div class="signal"><small>LIVE PREMIUM</small><strong id="optionPremium">—</strong><em id="optionBidAsk">Bid / Ask —</em></div>
+<section class="section"><h2 class="sectitle">◈ LIVE CE / PE OPTION BOARD</h2><div class="panel">
+<div class="optionboard-head"><div><b>OPTION CHAIN SCANNER</b><small id="optionBoardStatus">FYERS login தேவை · live contracts காத்திருக்கிறது</small></div><span id="optionSignalBadge" class="optionbadge">WAIT</span></div>
+<div class="optioncards">
+<article class="optioncard ce"><div class="optiontop"><span class="sidepill">▲ CALL OPTION</span><b>CE</b></div><div class="optioncontract" id="ceContract">WAIT FOR DATA</div><div class="optionprice" id="cePremium">—</div><div class="optionmeta" id="ceExpiryStrike">Expiry — · Strike —</div><div class="optionstats"><div><small>BID / ASK</small><b id="ceBidAsk">—</b></div><div><small>DELTA</small><b id="ceDelta">—</b></div><div><small>SPREAD</small><b id="ceSpread">—</b></div><div><small>VOLUME</small><b id="ceVolume">—</b></div><div><small>OPEN INTEREST</small><b id="ceOI">—</b></div><div><small>IV</small><b id="ceIV">—</b></div></div><div class="optionfoot"><span id="ceState">WAIT · confirmation pending</span><button type="button" id="useCE" disabled>USE CE PREMIUM</button></div></article>
+<article class="optioncard pe"><div class="optiontop"><span class="sidepill">▼ PUT OPTION</span><b>PE</b></div><div class="optioncontract" id="peContract">WAIT FOR DATA</div><div class="optionprice" id="pePremium">—</div><div class="optionmeta" id="peExpiryStrike">Expiry — · Strike —</div><div class="optionstats"><div><small>BID / ASK</small><b id="peBidAsk">—</b></div><div><small>DELTA</small><b id="peDelta">—</b></div><div><small>SPREAD</small><b id="peSpread">—</b></div><div><small>VOLUME</small><b id="peVolume">—</b></div><div><small>OPEN INTEREST</small><b id="peOI">—</b></div><div><small>IV</small><b id="peIV">—</b></div></div><div class="optionfoot"><span id="peState">WAIT · confirmation pending</span><button type="button" id="usePE" disabled>USE PE PREMIUM</button></div></article>
 </div>
-<div class="riskgrid" style="margin-top:10px">
-<div class="risk"><small>DELTA</small><b id="optionDelta">—</b></div>
-<div class="risk"><small>BID-ASK SPREAD</small><b id="optionSpread">—</b></div>
-<div class="risk"><small>VOLUME</small><b id="optionVolume">—</b></div>
-<div class="risk"><small>OPEN INTEREST</small><b id="optionOI">—</b></div>
-</div>
-<p class="note" id="optionWarning">Option-chain based contract suggestion only. Premium, expiry, lot size and risk must be rechecked before trading. Broker orders remain disabled.</p>
+<div class="optionrisk"><b>RISK CHECK</b><span>Max risk ₹100 / trade · Daily stop ₹600 · Reward target 1.5R</span></div>
+<p class="note" id="optionWarning">CE மற்றும் PE இரண்டையும் ஒரே FYERS option-chain snapshot-ல் ஒப்பிடும். இது contract watchlist மட்டும்; strategy confirmation இல்லாமல் trade செய்ய வேண்டாம். Broker orders OFF.</p>
+<!-- Compatibility fields retained for the existing UI scripts. -->
+<div hidden><span id="optionContract">WAIT</span><span id="optionReason"></span><span id="optionExpiry"></span><span id="optionStrike"></span><span id="optionPremium"></span><span id="optionBidAsk"></span><span id="optionDelta"></span><span id="optionSpread"></span><span id="optionVolume"></span><span id="optionOI"></span></div>
 </div></section>
 <section class="section"><h2 class="sectitle">▣ PAPER DEMO TRADING</h2><div class="panel">
 <div class="journalform">
@@ -314,18 +314,42 @@ async function loadAdvanced(){
 }
 
 async function loadOptionRecommendation(sym,side){
- const ids=['optionContract','optionReason','optionExpiry','optionStrike','optionPremium','optionBidAsk','optionDelta','optionSpread','optionVolume','optionOI'];
- if(!side){el(ids[0]).textContent='WAIT';el(ids[1]).textContent='CE/PE signal இன்னும் உறுதியாகவில்லை.';for(const id of ids.slice(2))el(id).textContent='—';el('optionWarning').textContent='No option selected. Confirmation இல்லாமல் trade வேண்டாம்.';return}
+ const clearSide=s=>{
+  const p=s.toLowerCase();
+  ['Contract','Premium','ExpiryStrike','BidAsk','Delta','Spread','Volume','OI','IV'].forEach(k=>{const n=el(p+k);if(n)n.textContent=k==='Contract'?'WAIT FOR DATA':'—'});
+  el(p+'State').textContent='WAIT · no qualifying contract';
+  el('use'+s).disabled=true;
+ };
  try{
-  const r=await fetch('/api/fyers/options?symbol='+encodeURIComponent(sym)+'&side='+side,{cache:'no-store'}),d=await r.json();
-  if(!d.ok||!d.contract){el('optionContract').textContent='WAIT';el('optionReason').textContent=d.reason||d.error||'Liquid contract not found';el('optionExpiry').textContent=d.expiry||'—';for(const id of ids.slice(3))el(id).textContent='—';el('optionWarning').textContent=d.reason||'No contract passed liquidity filters. Do not force a trade.';return}
-  el('optionContract').textContent=d.contract;el('optionReason').textContent=d.selection||'FYERS option chain';
-  el('optionExpiry').textContent=d.expiry||'Nearest expiry';el('optionStrike').textContent=String(d.strike)+' '+d.side;
-  el('optionPremium').textContent='₹'+Number(d.premium_ltp).toFixed(2);el('optionBidAsk').textContent='Bid ₹'+d.bid+' / Ask ₹'+d.ask;
-  el('optionDelta').textContent=d.delta;el('optionSpread').textContent=d.spread_pct+'%';
-  el('optionVolume').textContent=Number(d.volume).toLocaleString('en-IN');el('optionOI').textContent=Number(d.open_interest).toLocaleString('en-IN');
-  el('optionWarning').textContent=d.warning||'Suggestion only; no broker order sent.';
- }catch(e){el('optionContract').textContent='WAIT';el('optionReason').textContent='Option-chain temporarily unavailable.'}
+  el('optionBoardStatus').textContent='FYERS option chain updating…';
+  const r=await fetch('/api/fyers/options?symbol='+encodeURIComponent(sym)+'&side=BOTH',{cache:'no-store'}),d=await r.json();
+  if(!d.ok||!d.contracts){clearSide('CE');clearSide('PE');el('optionBoardStatus').textContent=d.reason||d.error||'Option-chain unavailable';el('optionSignalBadge').textContent='WAIT';return}
+  const signal=side||'WAIT';
+  el('optionSignalBadge').textContent=signal;
+  el('optionSignalBadge').style.borderColor=signal==='BUY CE'?'#00e69a':signal==='BUY PE'?'#ff426b':'#48709b';
+  el('optionBoardStatus').textContent=(d.symbol||sym)+' · Expiry '+(d.expiry||'not available')+' · FYERS option chain';
+  ['CE','PE'].forEach(s=>{
+   const x=d.contracts[s],p=s.toLowerCase();
+   if(!x||!x.ok){clearSide(s);el(p+'State').textContent=x?.reason||'No liquid contract';return}
+   el(p+'Contract').textContent=x.contract||'—';
+   el(p+'Premium').textContent='₹'+Number(x.premium_ltp).toFixed(2);
+   el(p+'ExpiryStrike').textContent='Expiry '+(x.expiry||d.expiry||'—')+' · Strike '+x.strike;
+   el(p+'BidAsk').textContent='₹'+x.bid+' / ₹'+x.ask;
+   el(p+'Delta').textContent=x.delta;
+   el(p+'Spread').textContent=x.spread_pct+'%';
+   el(p+'Volume').textContent=Number(x.volume).toLocaleString('en-IN');
+   el(p+'OI').textContent=Number(x.open_interest).toLocaleString('en-IN');
+   el(p+'IV').textContent=x.iv==null?'—':Number(x.iv).toFixed(2);
+   const aligned=signal==='BUY '+s;
+   el(p+'State').textContent=aligned?'STRATEGY ALIGNED · PAPER ONLY':'WATCHLIST · NOT CONFIRMED';
+   el('use'+s).disabled=false;
+   el('use'+s).onclick=()=>{el('demoSide').value=s;el('demoEntry').value=Number(x.premium_ltp).toFixed(2);el('demoStatus').textContent=s+' premium copied from FYERS snapshot. Verify latest quote before paper entry.';document.querySelector('#demoSide').scrollIntoView({behavior:'smooth',block:'center'})};
+  });
+  el('optionWarning').textContent=d.warning||'Snapshot only. No broker order sent.';
+  // Keep legacy hidden values populated for backward-compatible status display.
+  const chosen=d.contracts[signal==='BUY PE'?'PE':'CE'];
+  if(chosen?.ok){el('optionContract').textContent=chosen.contract;el('optionReason').textContent=chosen.selection;el('optionExpiry').textContent=chosen.expiry||'—';el('optionStrike').textContent=chosen.strike+' '+chosen.side;el('optionPremium').textContent='₹'+chosen.premium_ltp;el('optionBidAsk').textContent='Bid ₹'+chosen.bid+' / Ask ₹'+chosen.ask;el('optionDelta').textContent=chosen.delta;el('optionSpread').textContent=chosen.spread_pct+'%';el('optionVolume').textContent=chosen.volume;el('optionOI').textContent=chosen.open_interest}
+ }catch(e){el('optionBoardStatus').textContent='Option-chain temporarily unavailable';clearSide('CE');clearSide('PE')}
 }
 loadAnalysis=async function(){await oldLoadAnalysis();overlayIndicators();updateTechnical();await loadAdvanced()};
 
