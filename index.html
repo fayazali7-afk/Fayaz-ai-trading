@@ -203,6 +203,33 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid #8e
  .optioncards{grid-template-columns:1fr}
 }
 
+
+/* Mobile readability correction: restrained institutional typography and compact navigation */
+*,*::before,*::after{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Noto Sans Tamil",sans-serif!important;letter-spacing:normal}
+body{background:#080d16!important;color:#edf3fb!important}
+.eyebrow,.herohead,.sectitle,.history th,.compact-module>summary{color:#a9c6f4!important}
+h1{color:#edf3fb!important;font-size:17px!important;font-weight:750!important;letter-spacing:.02em!important}
+.eyebrow,.sub,.stamp,.sectitle,.compact-module>summary{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Noto Sans Tamil",sans-serif!important;font-weight:650!important;letter-spacing:.035em!important}
+.price{color:#edf3fb!important}
+.gold{color:#f2c879!important}
+.topbar{padding:8px 0!important;background:rgba(8,13,22,.97)!important}
+.head{min-height:54px!important}
+.logo{width:38px!important;height:38px!important}
+.compact-module{margin:7px 0!important;border-radius:11px!important}
+.compact-module>summary{min-height:58px!important;padding:10px 13px!important;font-size:11px!important;font-weight:700!important}
+.compact-module>summary:after{font-size:15px!important}
+.hero{margin-top:12px!important}
+.sectitle{font-size:11px!important}
+.disclaimer{font-size:11px!important}
+@media(max-width:600px){
+ .wrap{padding-left:10px!important;padding-right:10px!important}
+ .compact-module>summary{min-height:54px!important;padding:9px 11px!important;font-size:10px!important}
+ .topbar{padding:6px 0!important}
+ .head{min-height:48px!important}
+ .hero{padding:12px!important}
+ .chartbox{height:190px!important}
+}
+
 </style>
 </head>
 <body>
