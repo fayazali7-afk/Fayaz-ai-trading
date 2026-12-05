@@ -426,9 +426,9 @@ def fyers_option_recommendation():
     if not access_token:
         return jsonify({"ok":False,"signal":"WAIT","reason":"FYERS login required","orders_enabled":False}),401
     underlying=request.args.get("symbol",SYMBOLS[0])
-    side=request.args.get("side","").upper()
-    if underlying not in SYMBOLS or side not in ("CE","PE"):
-        return jsonify({"ok":False,"signal":"WAIT","reason":"Valid NIFTY/BANKNIFTY symbol and CE/PE side required","orders_enabled":False}),400
+    requested=request.args.get("side","BOTH").upper()
+    if underlying not in SYMBOLS or requested not in ("CE","PE","BOTH"):
+        return jsonify({"ok":False,"signal":"WAIT","reason":"Valid NIFTY/BANKNIFTY symbol and CE/PE/BOTH side required","orders_enabled":False}),400
     try:
         client=fyers_client()
         raw=client.optionchain(data={"symbol":underlying,"strikecount":5,"timestamp":"","greeks":"1"})
@@ -438,40 +438,46 @@ def fyers_option_recommendation():
         expiry_rows=data.get("expiryData") or []
         chain=data.get("optionsChain") or []
         expiry=expiry_rows[0] if expiry_rows else {}
-        candidates=[]
-        for item in chain:
-            if item.get("option_type")!=side:
+        sides=("CE","PE") if requested=="BOTH" else (requested,)
+        contracts={}
+        for side in sides:
+            candidates=[]
+            for item in chain:
+                if item.get("option_type")!=side:
+                    continue
+                try:
+                    ltp=float(item.get("ltp") or 0); bid=float(item.get("bid") or 0); ask=float(item.get("ask") or 0)
+                    volume=float(item.get("volume") or 0); oi=float(item.get("oi") or 0)
+                    delta=float((item.get("greeks") or {}).get("delta"))
+                    strike=float(item.get("strike_price"))
+                except (TypeError,ValueError):
+                    continue
+                if ltp<=0 or bid<=0 or ask<=0 or ask<bid or volume<1000 or oi<5000:
+                    continue
+                mid=(bid+ask)/2
+                spread_pct=((ask-bid)/mid)*100 if mid>0 else 100
+                if spread_pct>3.0:
+                    continue
+                target_delta=0.50 if side=="CE" else -0.50
+                score=abs(delta-target_delta)*100 + spread_pct*2 - min(volume/100000,5)*0.5
+                candidates.append((score,item,spread_pct,delta,strike,ltp,bid,ask,volume,oi))
+            if not candidates:
+                contracts[side]={"ok":False,"side":side,"reason":"No liquid contract passed spread, volume, OI and delta filters."}
                 continue
-            try:
-                ltp=float(item.get("ltp") or 0); bid=float(item.get("bid") or 0); ask=float(item.get("ask") or 0)
-                volume=float(item.get("volume") or 0); oi=float(item.get("oi") or 0)
-                delta=float((item.get("greeks") or {}).get("delta"))
-                strike=float(item.get("strike_price"))
-            except (TypeError,ValueError):
-                continue
-            if ltp<=0 or bid<=0 or ask<=0 or ask<bid or volume<1000 or oi<5000:
-                continue
-            mid=(bid+ask)/2
-            spread_pct=((ask-bid)/mid)*100 if mid>0 else 100
-            if spread_pct>3.0:
-                continue
-            target_delta=0.50 if side=="CE" else -0.50
-            score=abs(delta-target_delta)*100 + spread_pct*2 - min(volume/100000,5)*0.5
-            candidates.append((score,item,spread_pct,delta,strike,ltp,bid,ask,volume,oi))
-        if not candidates:
-            return jsonify({"ok":True,"signal":"WAIT","side":side,"reason":"No liquid contract passed bid/ask spread, volume, OI and Greek filters. Do not force a trade.","expiry":expiry.get("date"),"orders_enabled":False})
-        candidates.sort(key=lambda x:x[0])
-        _,item,spread_pct,delta,strike,ltp,bid,ask,volume,oi=candidates[0]
-        return jsonify({"ok":True,"signal":"BUY "+side,"side":side,"contract":item.get("symbol"),
-            "strike":strike,"expiry":expiry.get("date"),"expiry_timestamp":expiry.get("expiry"),
-            "premium_ltp":round(ltp,2),"bid":round(bid,2),"ask":round(ask,2),
-            "spread_pct":round(spread_pct,2),"delta":round(delta,3),"iv":(item.get("greeks") or {}).get("iv"),
-            "volume":int(volume),"open_interest":int(oi),"selection":"Nearest expiry; liquid strike nearest 0.50 absolute delta with spread <=3%.",
-            "warning":"Contract suggestion only. Confirm live premium, lot size, expiry and risk before any trade.",
+            candidates.sort(key=lambda x:x[0])
+            _,item,spread_pct,delta,strike,ltp,bid,ask,volume,oi=candidates[0]
+            contracts[side]={"ok":True,"side":side,"contract":item.get("symbol"),
+                "strike":strike,"expiry":expiry.get("date"),"expiry_timestamp":expiry.get("expiry"),
+                "premium_ltp":round(ltp,2),"bid":round(bid,2),"ask":round(ask,2),
+                "spread_pct":round(spread_pct,2),"delta":round(delta,3),"iv":(item.get("greeks") or {}).get("iv"),
+                "volume":int(volume),"open_interest":int(oi),
+                "selection":"Nearest expiry; liquid strike nearest 0.50 absolute delta with spread <=3%."}
+        return jsonify({"ok":True,"symbol":underlying,"expiry":expiry.get("date"),
+            "contracts":contracts,"warning":"Live option-chain snapshot for comparison only. Confirm strategy signal, premium, lot size and risk. No broker order is sent.",
             "orders_enabled":False})
     except Exception as exc:
         app.logger.exception("FYERS option-chain selection failed")
-        return jsonify({"ok":False,"signal":"WAIT","side":side,"reason":str(exc)[:250],"orders_enabled":False}),502
+        return jsonify({"ok":False,"signal":"WAIT","reason":str(exc)[:250],"orders_enabled":False}),502
 
 @app.get("/api/fayaz-ai/status")
 def fayaz_ai_status():
