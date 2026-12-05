@@ -432,7 +432,7 @@ def fyers_option_recommendation():
         return jsonify({"ok":False,"signal":"WAIT","reason":"Valid NIFTY/BANKNIFTY symbol and CE/PE/BOTH side required","orders_enabled":False}),400
     try:
         client=fyers_client()
-        raw=client.optionchain(data={"symbol":underlying,"strikecount":5,"timestamp":"","greeks":"1"})
+        raw=client.optionchain(data={"symbol":underlying,"strikecount":10,"timestamp":"","greeks":"1"})
         if not isinstance(raw,dict) or raw.get("s")!="ok":
             raise RuntimeError((raw or {}).get("message","FYERS option-chain request failed"))
         data=raw.get("data") or {}
