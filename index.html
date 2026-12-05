@@ -148,7 +148,7 @@ el('exportCsv').onclick=()=>{if(!journal.length){alert('No journal trades to exp
 /* Advanced chart / CSV / indicator module */
 let csvLoaded=false, demoOpen=null, demoLastPnl=0;
 function parseCSV(text){
- const lines=text.replace(/^\\uFEFF/,'').split(/\\r?\\n/).filter(x=>x.trim());
+ const lines=text.replace(/^\uFEFF/,'').split(/\r?\n/).filter(x=>x.trim());
  if(lines.length<3) throw new Error('CSV-ல் குறைந்தது 2 candle rows தேவை');
  const split=line=>{let out=[],v='',q=false;for(let i=0;i<line.length;i++){let ch=line[i];if(ch==='"'){if(q&&line[i+1]==='"'){v+='"';i++}else q=!q}else if(ch===','&&!q){out.push(v.trim());v=''}else v+=ch}out.push(v.trim());return out};
  const first=split(lines[0]).map(x=>x.toLowerCase());
