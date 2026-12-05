@@ -158,8 +158,8 @@ body{background:radial-gradient(ellipse at 50% -12%,#063d7b 0,transparent 43%),l
 <section class="section"><h2 class="sectitle">◈ LIVE CE / PE OPTION BOARD</h2><div class="panel">
 <div class="optionboard-head"><div><b>OPTION CHAIN SCANNER</b><small id="optionBoardStatus">FYERS login தேவை · live contracts காத்திருக்கிறது</small></div><span id="optionSignalBadge" class="optionbadge">WAIT</span></div>
 <div class="optioncards">
-<article class="optioncard ce"><div class="optiontop"><span class="sidepill">▲ CALL OPTION</span><b>CE</b></div><div class="optioncontract" id="ceContract">WAIT FOR DATA</div><div class="optionprice" id="cePremium">—</div><div class="optionmeta" id="ceExpiryStrike">Expiry — · Strike —</div><div class="optionstats"><div><small>BID / ASK</small><b id="ceBidAsk">—</b></div><div><small>DELTA</small><b id="ceDelta">—</b></div><div><small>SPREAD</small><b id="ceSpread">—</b></div><div><small>VOLUME</small><b id="ceVolume">—</b></div><div><small>OPEN INTEREST</small><b id="ceOI">—</b></div><div><small>IV</small><b id="ceIV">—</b></div></div><div class="optionfoot"><span id="ceState">WAIT · confirmation pending</span><button type="button" id="useCE" disabled>USE CE PREMIUM</button></div></article>
-<article class="optioncard pe"><div class="optiontop"><span class="sidepill">▼ PUT OPTION</span><b>PE</b></div><div class="optioncontract" id="peContract">WAIT FOR DATA</div><div class="optionprice" id="pePremium">—</div><div class="optionmeta" id="peExpiryStrike">Expiry — · Strike —</div><div class="optionstats"><div><small>BID / ASK</small><b id="peBidAsk">—</b></div><div><small>DELTA</small><b id="peDelta">—</b></div><div><small>SPREAD</small><b id="peSpread">—</b></div><div><small>VOLUME</small><b id="peVolume">—</b></div><div><small>OPEN INTEREST</small><b id="peOI">—</b></div><div><small>IV</small><b id="peIV">—</b></div></div><div class="optionfoot"><span id="peState">WAIT · confirmation pending</span><button type="button" id="usePE" disabled>USE PE PREMIUM</button></div></article>
+<article class="optioncard ce"><div class="optiontop"><span class="sidepill">▲ CALL OPTION</span><b>CE</b></div><div class="optioncontract" id="ceContract">WAIT FOR DATA</div><div class="optionprice" id="cePremium">—</div><div class="optionmeta" id="ceExpiryStrike">Expiry — · Strike —</div><div class="optionmeta" id="cePlan">Entry — · SL — · T1 — · T2 —</div><canvas id="ceOptionChart" height="110" style="width:100%;height:110px;background:#06152a;border:1px solid #164b75;border-radius:10px;margin:8px 0"></canvas><div class="optionstats"><div><small>BID / ASK</small><b id="ceBidAsk">—</b></div><div><small>DELTA</small><b id="ceDelta">—</b></div><div><small>SPREAD</small><b id="ceSpread">—</b></div><div><small>VOLUME</small><b id="ceVolume">—</b></div><div><small>OPEN INTEREST</small><b id="ceOI">—</b></div><div><small>IV</small><b id="ceIV">—</b></div></div><div class="optionfoot"><span id="ceState">WAIT · confirmation pending</span><button type="button" id="useCE" disabled>USE CE PREMIUM</button></div></article>
+<article class="optioncard pe"><div class="optiontop"><span class="sidepill">▼ PUT OPTION</span><b>PE</b></div><div class="optioncontract" id="peContract">WAIT FOR DATA</div><div class="optionprice" id="pePremium">—</div><div class="optionmeta" id="peExpiryStrike">Expiry — · Strike —</div><div class="optionmeta" id="pePlan">Entry — · SL — · T1 — · T2 —</div><canvas id="peOptionChart" height="110" style="width:100%;height:110px;background:#06152a;border:1px solid #164b75;border-radius:10px;margin:8px 0"></canvas><div class="optionstats"><div><small>BID / ASK</small><b id="peBidAsk">—</b></div><div><small>DELTA</small><b id="peDelta">—</b></div><div><small>SPREAD</small><b id="peSpread">—</b></div><div><small>VOLUME</small><b id="peVolume">—</b></div><div><small>OPEN INTEREST</small><b id="peOI">—</b></div><div><small>IV</small><b id="peIV">—</b></div></div><div class="optionfoot"><span id="peState">WAIT · confirmation pending</span><button type="button" id="usePE" disabled>USE PE PREMIUM</button></div></article>
 </div>
 <div class="optionrisk"><b>RISK CHECK</b><span>Max risk ₹100 / trade · Daily stop ₹600 · Reward target 1.5R</span></div>
 <p class="note" id="optionWarning">CE மற்றும் PE இரண்டையும் ஒரே FYERS option-chain snapshot-ல் ஒப்பிடும். இது contract watchlist மட்டும்; strategy confirmation இல்லாமல் trade செய்ய வேண்டாம். Broker orders OFF.</p>
@@ -313,6 +313,32 @@ async function loadAdvanced(){
  }catch(e){el('advReason').textContent='Advanced algorithm temporarily unavailable'}
 }
 
+
+const optionChartCache={};
+function drawOptionPremiumChart(side,rows,entry){
+ const canvas=el(side.toLowerCase()+'OptionChart');if(!canvas)return;
+ const w=canvas.clientWidth||300,h=110,dpr=window.devicePixelRatio||1;canvas.width=w*dpr;canvas.height=h*dpr;
+ const ctx=canvas.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+ const data=(rows||[]).slice(-50),values=data.map(r=>Number(r[4])).filter(Number.isFinite);
+ if(values.length<3){ctx.fillStyle='#a9bed2';ctx.font='12px sans-serif';ctx.fillText('Option candle chart unavailable',10,55);return}
+ const lo=Math.min(...data.map(r=>Number(r[3]))),hi=Math.max(...data.map(r=>Number(r[2]))),pad=10,range=hi-lo||1;
+ const y=v=>h-pad-(v-lo)/range*(h-pad*2),step=(w-pad*2)/(data.length-1);
+ ctx.strokeStyle=side==='CE'?'#00e69a':'#ff426b';ctx.lineWidth=2;ctx.beginPath();
+ data.forEach((r,i)=>{const x=pad+i*step,yy=y(Number(r[4]));if(i===0)ctx.moveTo(x,yy);else ctx.lineTo(x,yy)});ctx.stroke();
+ ctx.setLineDash([4,4]);ctx.strokeStyle='#ffd84a';ctx.beginPath();ctx.moveTo(0,y(entry));ctx.lineTo(w,y(entry));ctx.stroke();ctx.setLineDash([]);
+ const last=data[data.length-1],sl=Number(last[3]),risk=Math.max(entry-sl,entry*.05);
+ const t1=entry+risk,t2=entry+risk*1.5;
+ el(side.toLowerCase()+'Plan').textContent='Buy ref Ask ₹'+entry.toFixed(2)+' · SL ₹'+sl.toFixed(2)+' · T1 ₹'+t1.toFixed(2)+' · T2 ₹'+t2.toFixed(2)+' (5m candle reference)';
+}
+async function loadOptionPremiumChart(side,contract,ask){
+ if(optionChartCache[contract]){drawOptionPremiumChart(side,optionChartCache[contract],Number(ask));return}
+ try{
+  const r=await fetch('/api/fyers/option-candles?symbol='+encodeURIComponent(contract)+'&resolution=5',{cache:'no-store'}),d=await r.json();
+  if(!d.ok||!Array.isArray(d.candles))throw new Error(d.error||'no candles');
+  optionChartCache[contract]=d.candles;drawOptionPremiumChart(side,d.candles,Number(ask));
+ }catch(e){const p=el(side.toLowerCase()+'Plan');if(p)p.textContent='Live Ask ₹'+Number(ask).toFixed(2)+' · Option candle history unavailable; SL/targets not calculated.';drawOptionPremiumChart(side,[],Number(ask))}
+}
+
 async function loadOptionRecommendation(sym,side){
  const clearSide=s=>{
   const p=s.toLowerCase();
@@ -334,6 +360,8 @@ async function loadOptionRecommendation(sym,side){
    el(p+'Contract').textContent=x.contract||'—';
    el(p+'Premium').textContent='₹'+Number(x.premium_ltp).toFixed(2);
    el(p+'ExpiryStrike').textContent='Expiry '+(x.expiry||d.expiry||'—')+' · Strike '+x.strike;
+   el(p+'Plan').textContent='Live Ask ₹'+Number(x.ask).toFixed(2)+' · Strike '+x.strike+' · SL/targets from 5m option candles loading…';
+   loadOptionPremiumChart(s,x.contract,x.ask);
    el(p+'BidAsk').textContent='₹'+x.bid+' / ₹'+x.ask;
    el(p+'Delta').textContent=x.delta;
    el(p+'Spread').textContent=x.spread_pct+'%';
