@@ -298,8 +298,8 @@ async function loadAdvanced(){
   el('mlAccuracy').textContent=ml.available?(Number(ml.test_accuracy*100).toFixed(1)+'%'):'—';
   el('mlBalancedAccuracy').textContent=ml.available?(Number((ml.balanced_accuracy??0)*100).toFixed(1)+'%'):'—';
   el('mlBaselineAccuracy').textContent=ml.available?(Number((ml.baseline_accuracy??0)*100).toFixed(1)+'%'):'—';
-  el('mlWalkForward').textContent='Train to view';
-  const mlWeak=ml.available&&(Number(ml.test_accuracy)<0.40||Number(ml.test_accuracy)<=Number(ml.baseline_accuracy||0)||Number(ml.balanced_accuracy??0)<0.40);
+  el('mlWalkForward').textContent=ml.available&&ml.walk_forward?((Number(ml.walk_forward.accuracy||0)*100).toFixed(1)+'%'):'—';
+  const mlWeak=ml.available&&(ml.low_edge===true||Number(ml.test_accuracy)<0.40||Number(ml.test_accuracy)<=Number(ml.baseline_accuracy||0)||Number(ml.balanced_accuracy??0)<0.40);
   el('mlModelStatus').textContent=ml.available?(mlWeak?'TRAINED · LOW EDGE':'TRAINED · CHECK VALIDATION'):'NOT TRAINED';
   if(ml.available){const p=ml.probabilities||{};el('mlProbabilities').textContent='ML probabilities · Bear '+Math.round((p.BEARISH||0)*100)+'% · Neutral '+Math.round((p.NEUTRAL||0)*100)+'% · Bull '+Math.round((p.BULLISH||0)*100)+'%';}else{el('mlProbabilities').textContent='ML class probabilities: model not trained yet.';}
   const ruleSide=(d.trend==='BULLISH'?'BULLISH':d.trend==='BEARISH'?'BEARISH':'NEUTRAL');
