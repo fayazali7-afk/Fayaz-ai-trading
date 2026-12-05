@@ -83,6 +83,23 @@ body{background:radial-gradient(ellipse at 50% -10%,#303030 0,transparent 42%),l
 <div class="stratitem" style="margin-top:10px"><small>RULE-BASED SETUP (NOT GUARANTEED)</small><b id="aiSetup" style="font-size:19px">WAIT</b><p class="note" id="aiReason">Load sufficient historical candles for technical analysis.</p></div>
 <p class="note">Technical indicators are calculated from loaded candles. This is rule-based analysis, not a guaranteed prediction or personalized financial advice.</p>
 </div></section>
+<section class="section"><h2 class="sectitle">◈ FAYAZ PRO ADVANCED ALGORITHM</h2><div class="panel">
+<div class="analysis">
+<div class="signal"><small>ALGORITHM SIGNAL</small><strong id="advSignal">WAIT</strong><em id="advReason">Waiting for confirmed candles</em></div>
+<div class="signal"><small>CONFIDENCE SCORE</small><strong id="advScore">— / 100</strong><em id="advTrend">Trend not confirmed</em></div>
+<div class="signal"><small>FAYAZ AI LINK</small><strong id="fayazAiState">RULE ENGINE</strong><em id="fayazAiText">Independent model connection pending</em></div>
+</div>
+<div class="riskgrid" style="margin-top:10px">
+<div class="risk"><small>ENTRY (INDEX REF)</small><b id="advEntry">—</b></div>
+<div class="risk"><small>STOP LOSS (INDEX REF)</small><b id="advSL">—</b></div>
+<div class="risk"><small>TARGET 1</small><b id="advT1">—</b></div>
+<div class="risk"><small>TARGET 2</small><b id="advT2">—</b></div>
+<div class="risk"><small>BULL SCORE</small><b id="advBull">—</b></div>
+<div class="risk"><small>BEAR SCORE</small><b id="advBear">—</b></div>
+</div>
+<p class="note" id="advIndicators">EMA9/20 · VWAP · RSI14 · MACD · ADX · ATR · Supertrend · Relative Volume · CPR · Swing S/R</p>
+<p class="note" id="advReasons">The algorithm waits for a completed 5-minute candle and confirmed 15-minute trend. No broker order is sent.</p>
+</div></section>
 <section class="section"><h2 class="sectitle">▣ PAPER DEMO TRADING</h2><div class="panel">
 <div class="journalform">
 <div class="field"><label>OPTION SIDE</label><select id="demoSide"><option value="CE">CE (Bullish idea)</option><option value="PE">PE (Bearish idea)</option></select></div>
@@ -195,7 +212,37 @@ el('loadCsv').onclick=()=>{let f=el('csvFile').files[0];if(!f){el('csvStatus').t
 el('loadBrokerCandles').onclick=async()=>{let interval=el('candleInterval').value,sym=el('dataSymbol').value;try{let r=await fetch('/api/fyers/candles?symbol='+encodeURIComponent(sym)+'&resolution='+interval,{cache:'no-store'}),d=await r.json();if(!d.ok)throw new Error(d.error||'FYERS historical data unavailable');candleData=d.candles||[];csvLoaded=false;el('marketSelect').value=sym;el('csvStatus').textContent='FYERS historical data loaded: '+candleData.length+' candles · '+interval+' minute';drawAdvancedChart();lastStrategyAt=0;loadAnalysis()}catch(e){el('csvStatus').textContent='FYERS data: '+e.message}};
 el('candleInterval').onchange=()=>{if(csvLoaded&&el('csvFile').files[0])el('csvStatus').textContent='Interval changed. Press LOAD CSV again to rebuild chart.';else el('csvStatus').textContent='Press LOAD FYERS DATA to fetch selected interval.'};
 const oldLoadAnalysis=loadAnalysis;
-loadAnalysis=async function(){await oldLoadAnalysis();overlayIndicators();updateTechnical()};
+
+async function loadAdvanced(){
+ const sym=el('marketSelect').value;
+ try{
+  const [r,ai]=await Promise.all([
+   fetch('/api/fyers/advanced-strategy?symbol='+encodeURIComponent(sym),{cache:'no-store'}),
+   fetch('/api/fayaz-ai/status',{cache:'no-store'})
+  ]);
+  const d=await r.json(),a=await ai.json();
+  el('fayazAiState').textContent=a.connected?'CONNECTED':'RULE ENGINE';
+  el('fayazAiText').textContent=a.message||'';
+  if(!d.ok){el('advSignal').textContent=d.signal||'WAIT';el('advReason').textContent=d.reason||d.error||'FYERS login required';return}
+  el('advSignal').textContent=d.signal||'WAIT';
+  el('advScore').textContent=(d.score??0)+' / 100';
+  el('advTrend').textContent=(d.trend||'SIDEWAYS')+' · 15m confirmation';
+  el('advReason').textContent=d.signal==='WAIT'?'No trade: confirmation conditions not met':(d.reason||'Setup confirmed');
+  el('advEntry').textContent=d.entry_index_reference??'—';
+  el('advSL').textContent=d.stop_loss_index_reference??'—';
+  el('advT1').textContent=d.target1_index_reference??'—';
+  el('advT2').textContent=d.target2_index_reference??'—';
+  el('advBull').textContent=(d.bull_score??'—')+' / 100';
+  el('advBear').textContent=(d.bear_score??'—')+' / 100';
+  const x=d.indicators||{};
+  el('advIndicators').textContent='EMA9 '+(x.ema9_5m??'—')+' · EMA20 '+(x.ema20_5m??'—')+' · 15m EMA20 '+(x.ema20_15m??'—')+' · RSI '+(x.rsi14??'—')+' · ADX '+(x.adx14??'—')+' · VWAP '+(x.vwap??'—')+' · RVOL '+(x.relative_volume??'—')+' · Supertrend '+(x.supertrend??'—');
+  el('advReasons').textContent=(d.bull_reasons||[]).length?'Bull: '+d.bull_reasons.join(', '):'';
+  if((d.bear_reasons||[]).length)el('advReasons').textContent+=' | Bear: '+d.bear_reasons.join(', ');
+  if(d.signal==='WAIT')el('advReasons').textContent+=' | '+(d.reason||'Waiting for confirmation');
+ }catch(e){el('advReason').textContent='Advanced algorithm temporarily unavailable'}
+}
+loadAnalysis=async function(){await oldLoadAnalysis();overlayIndicators();updateTechnical();await loadAdvanced()};
+
 el('demoBuy').onclick=()=>{if(demoOpen){el('demoStatus').textContent='ஒரு open demo position ஏற்கனவே உள்ளது. முதலில் Exit செய்யவும்.';return}let entry=Number(el('demoEntry').value),qty=Number(el('demoQty').value);if(!(entry>0&&qty>0)){el('demoStatus').textContent='Entry premium மற்றும் quantity சரியாக உள்ளிடவும்.';return}demoOpen={side:el('demoSide').value,entry,qty};el('demoPosition').textContent=demoOpen.side+' · '+qty+' units';el('demoValue').textContent=fmt(entry*qty);el('demoStatus').textContent='Paper position opened. Exit premium உள்ளிட்டு EXIT TRADE அழுத்தவும்.'};
 el('demoExitBtn').onclick=()=>{if(!demoOpen){el('demoStatus').textContent='Open demo position இல்லை.';return}let exit=Number(el('demoExit').value);if(!(exit>=0)){el('demoStatus').textContent='Exit premium உள்ளிடவும்.';return}demoLastPnl=(exit-demoOpen.entry)*demoOpen.qty;el('demoPnl').textContent=fmt(demoLastPnl);el('demoPnl').className=demoLastPnl>=0?'green':'red';el('demoStatus').textContent='Demo closed: '+demoOpen.side+' · Net P&L before charges '+fmt(demoLastPnl);demoOpen=null;el('demoPosition').textContent='NONE';el('demoValue').textContent='₹0.00'};
 
