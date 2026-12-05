@@ -71,7 +71,7 @@ body{background:radial-gradient(ellipse at 50% -10%,#303030 0,transparent 42%),l
 <div class="connect"><button class="btn primary" id="loadCsv">LOAD CSV</button><button class="btn" id="loadBrokerCandles">LOAD FYERS DATA</button></div>
 <p class="note" id="csvStatus">CSV format: datetime, open, high, low, close, volume. 5-minute CSV can be aggregated into 15-minute candles. 1-minute requires genuine 1-minute source data.</p>
 <div class="riskgrid" style="margin-top:12px">
-<div class="risk"><small>EMA 9</small><b id="ema9Value">—</b></div><div class="risk"><small>EMA 20</small><b id="ema20Value">—</b></div><div class="risk"><small>SUPERTREND</small><b id="supertrendValue">—</b></div>
+<div class="risk"><small>EMA 9</small><b id="ema9Value">—</b></div><div class="risk"><small>EMA 20</small><b id="ema20Value">—</b></div><div class="risk"><small>SUPERTREND</small><b id="supertrendValue">—</b></div><div class="risk" style="grid-column:1/-1"><small>CPR (PREVIOUS SESSION)</small><b id="cprValue">—</b></div>
 </div>
 </div></section>
 <section class="section"><h2 class="sectitle">◈ AI TECHNICAL ANALYSIS</h2><div class="panel">
@@ -187,6 +187,8 @@ function overlayIndicators(){
  function line(values,color,width){ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=width;let started=false;values.forEach((v,i)=>{if(v===null||!Number.isFinite(v))return;let x=pad+i*step+step/2,yy=y(v);if(!started){ctx.moveTo(x,yy);started=true}else ctx.lineTo(x,yy)});if(started)ctx.stroke()}
  line(calcEMA(vals,9),'#25baff',1.5);line(calcEMA(vals,20),'#19e5d2',1.7);
  const st=calcSupertrend(rows);if(st){ctx.save();ctx.setLineDash([5,4]);ctx.strokeStyle=st.direction==='BULLISH'?'#39C95A':'#ff426b';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(pad,y(st.value));ctx.lineTo(w-pad,y(st.value));ctx.stroke();ctx.restore()}
+ const days={};rows.forEach(r=>{let d=new Date(Number(r[0])*1000).toLocaleDateString('en-CA');if(!days[d])days[d]={h:Number(r[2]),l:Number(r[3]),c:Number(r[4])};else{days[d].h=Math.max(days[d].h,Number(r[2]));days[d].l=Math.min(days[d].l,Number(r[3]));days[d].c=Number(r[4])}});
+ const keys=Object.keys(days).sort();if(keys.length>=2){let p=days[keys[keys.length-2]],pivot=(p.h+p.l+p.c)/3,bc=(p.h+p.l)/2,tc=2*pivot-bc,lower=Math.min(bc,tc),upper=Math.max(bc,tc);ctx.save();ctx.setLineDash([3,4]);[[pivot,'#ffd84a'],[lower,'#e9bd34'],[upper,'#e9bd34']].forEach(([v,col])=>{ctx.strokeStyle=col;ctx.beginPath();ctx.moveTo(pad,y(v));ctx.lineTo(w-pad,y(v));ctx.stroke()});ctx.restore();el('cprValue').textContent='P '+pivot.toFixed(2)+' · BC '+lower.toFixed(2)+' · TC '+upper.toFixed(2)}else{el('cprValue').textContent='Need 2 sessions'}
 }
 function drawAdvancedChart(){drawChart();overlayIndicators();updateTechnical()}
 el('loadCsv').onclick=()=>{let f=el('csvFile').files[0];if(!f){el('csvStatus').textContent='முதலில் CSV file தேர்வு செய்யவும்';return}let reader=new FileReader();reader.onload=()=>{try{let rows=parseCSV(String(reader.result)),interval=Number(el('candleInterval').value);if(interval===15&&rows.length&&Number(el('candleInterval').value)===15)rows=aggregateCandles(rows,15);candleData=rows.slice(-1000);csvLoaded=true;el('csvStatus').textContent='CSV loaded: '+candleData.length+' candles · '+interval+' minute view';drawAdvancedChart()}catch(e){el('csvStatus').textContent='CSV Error: '+e.message}};reader.readAsText(f)};
