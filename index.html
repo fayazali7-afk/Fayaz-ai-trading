@@ -95,6 +95,114 @@ body{background:radial-gradient(ellipse at 50% -12%,#063d7b 0,transparent 43%),l
 
 .optionboard-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}.optionboard-head b{display:block;color:#d9efff;font-size:12px;letter-spacing:.8px}.optionboard-head small{display:block;color:var(--muted);font-size:10px;margin-top:5px}.optionbadge{border:1px solid #48709b;border-radius:99px;padding:7px 11px;font-size:10px;font-weight:900;color:#c7ddf5;background:#0a2344}.optioncards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.optioncard{min-width:0;border:1px solid #1765a5;border-radius:14px;padding:12px;background:linear-gradient(155deg,#09294b,#061326);box-shadow:inset 0 0 22px #007bff12}.optioncard.ce{border-top:3px solid #00e69a}.optioncard.pe{border-top:3px solid #ff426b}.optiontop{display:flex;align-items:center;justify-content:space-between;color:#f4f9ff}.optiontop>b{font-size:20px}.sidepill{font-size:9px;font-weight:900;letter-spacing:.6px;color:#a9c8e9}.ce .optiontop>b,.ce .optionprice{color:#00e69a}.pe .optiontop>b,.pe .optionprice{color:#ff6382}.optioncontract{font-size:11px;font-weight:900;overflow-wrap:anywhere;margin-top:12px;min-height:30px;color:#e6f3ff}.optionprice{font-size:clamp(21px,5vw,28px);font-weight:950;margin-top:4px}.optionmeta{font-size:10px;color:var(--muted);margin:4px 0 12px}.optionstats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.optionstats>div{background:#041020;border:1px solid #173b61;border-radius:8px;padding:8px;min-width:0}.optionstats small{display:block;color:#88a8c9;font-size:8px}.optionstats b{display:block;font-size:11px;margin-top:4px;overflow-wrap:anywhere;color:#edf7ff}.optionfoot{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:11px}.optionfoot span{font-size:9px;color:#b6cbe1}.optionfoot button{border:1px solid #2c6799;border-radius:8px;padding:8px 9px;background:#0b315a;color:#dff3ff;font-size:9px;font-weight:900}.optionfoot button:disabled{opacity:.4}.optionrisk{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;background:#061a30;border:1px solid #194a76;border-radius:10px;padding:10px;margin-top:10px;font-size:10px}.optionrisk b{color:#00d9ff}.optionrisk span{color:#b8cbe0}@media(max-width:380px){.optioncards{grid-template-columns:1fr}.optionstats{grid-template-columns:repeat(3,minmax(0,1fr))}.optionfoot{align-items:flex-start;flex-direction:column}}
 
+
+/* FAYAZ PRO · institutional trading desk visual system */
+:root{
+ --bg:#080d16;--panel:#101a29;--panel2:#142033;--line:#26364d;
+ --cyan:#75a7ff;--blue:#477dff;--green:#20c997;--red:#ff647c;
+ --gold:#f2c879;--muted:#91a1b7;--white:#edf3fb;
+ color-scheme:dark
+}
+html{scroll-behavior:smooth;background:#080d16}
+body{
+ background:
+  radial-gradient(ellipse at 82% -18%,#1a3152 0,transparent 38%),
+  linear-gradient(180deg,#080d16 0%,#0b1220 55%,#080d16 100%);
+ color:var(--white);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Noto Sans Tamil",sans-serif;
+ letter-spacing:.01em
+}
+.wrap{max-width:1440px;padding-left:clamp(12px,2vw,28px);padding-right:clamp(12px,2vw,28px)}
+.topbar{background:rgba(8,13,22,.92);border-bottom:1px solid #26364d;box-shadow:0 8px 28px #0005}
+.head{min-height:66px}
+.logo{width:40px;height:40px;border-radius:11px;background:linear-gradient(145deg,#8ab5ff,#477dff);color:#081323;box-shadow:0 5px 18px #477dff35}
+.eyebrow,.herohead,.sectitle,.history th{color:#8eb6ff}
+h1{font-size:18px;letter-spacing:.06em}
+.sub,.stamp,.note{color:#91a1b7}
+.status{border:1px solid #40516b;background:#121e30;color:#c8d5e7;border-radius:8px}
+.status.live{color:#20c997;border-color:#1b806b;background:#0d2a27}
+.hero{margin:16px 0 14px;padding:clamp(14px,2vw,24px);border:1px solid #2b4262;border-radius:16px;
+ background:linear-gradient(135deg,#14243a 0%,#0e1929 55%,#101b2a 100%);
+ box-shadow:0 16px 38px #0004,inset 0 1px #ffffff08}
+.herohead{font-size:11px;letter-spacing:.12em}
+.marketrow{margin:17px 0}
+.price{font-size:clamp(32px,6vw,48px);letter-spacing:-.045em;font-weight:800}
+.price small{font-size:10px;color:#91a1b7;letter-spacing:.08em}
+.change{font-size:11px}
+.chartbox{height:clamp(210px,30vw,340px);border:1px solid #293c56;border-radius:12px;background:#0b1422}
+.analysis{gap:10px}
+.signal,.panel{border:1px solid #293b54;border-radius:12px;background:linear-gradient(150deg,#142238,#101a29);box-shadow:0 7px 20px #0002}
+.signal{padding:13px;box-shadow:inset 0 1px #ffffff08}
+.signal small,.metric small,.risk small,.stratitem small{color:#9eafc5;letter-spacing:.07em;font-size:9px}
+.signal strong{font-size:15px}
+.signal em{color:#8e9fb5}
+.section{margin-top:14px}
+.sectitle{font-size:11px;letter-spacing:.12em;margin:0 0 9px}
+.panel{padding:clamp(12px,1.5vw,18px)}
+.metric,.risk,.stratitem{background:#0c1624;border:1px solid #293b54;border-radius:10px}
+.metric strong,.risk b,.stratitem b{color:#e9f1fb;font-variant-numeric:tabular-nums}
+.green{color:#20c997!important}.red{color:#ff647c!important}.gold{color:#f2c879!important}
+.tradebtn{background:linear-gradient(135deg,#159b78,#20c997);border:1px solid #32d5a5;color:#041b16;border-radius:9px;box-shadow:0 5px 16px #20c99720}
+.tradebtn.sell{background:linear-gradient(135deg,#c33f5b,#ff647c);border-color:#ff8295;color:#fff}
+.btn{background:#172842;border:1px solid #38577f;color:#dce9fb;border-radius:8px}
+.btn.primary{background:linear-gradient(110deg,#477dff,#6698ff);color:#071326}
+.field label,#fayazStrategyLab label{color:#9eafc5;letter-spacing:.05em}
+.field input,.field select,.marketrow select,#fayazStrategyLab select,#fayazStrategyLab input{
+ background:#0b1523;color:#eaf1fb;border:1px solid #334760;border-radius:8px
+}
+.field input:focus,.field select:focus,.marketrow select:focus,#fayazStrategyLab select:focus,#fayazStrategyLab input:focus{
+ outline:2px solid #477dff77;outline-offset:1px;border-color:#75a7ff
+}
+.compact-module{margin:9px 0;border:1px solid #293b54;border-radius:12px;background:#101a29;box-shadow:0 8px 22px #0002}
+.compact-module>summary{padding:14px 16px;color:#a9c6f4;font-size:11px;letter-spacing:.1em}
+.compact-module>summary:after{color:#8eb6ff}
+.compact-module[open]>summary{background:#142238;border-bottom-color:#293b54}
+.compact-module>.section{padding:0 12px 12px}
+#tradingConsoleSection .panel{border-color:#36547a;background:linear-gradient(145deg,#14243a,#0d1827)}
+.optioncard{background:linear-gradient(150deg,#14243a,#0c1725);border:1px solid #344a67;border-radius:12px;box-shadow:inset 0 1px #ffffff08}
+.optioncard.ce{border-top:3px solid #20c997}.optioncard.pe{border-top:3px solid #ff647c}
+.optionstats>div,.optionrisk{background:#0b1523;border-color:#2b3e57}
+.optionstats small{color:#91a1b7}.optionstats b{color:#e9f1fb}
+.optionbadge{background:#142238;border-color:#405879;color:#d4e3f8}
+.optionrisk b{color:#8eb6ff}
+.history th,.history td,#fayazStrategyLab .labtable th,#fayazStrategyLab .labtable td{border-bottom-color:#26364d}
+#fayazStrategyLab .labmetric{background:#0c1624;border-color:#293b54;border-radius:10px}
+#fayazStrategyLab .labmetric small{color:#9eafc5}
+#fayazStrategyLab .labrun{background:linear-gradient(110deg,#477dff,#6698ff);color:#071326;border-radius:9px}
+.disclaimer{background:#2b2113;border:1px solid #6c5732;color:#efd39b;border-radius:9px}
+.footer{color:#71839b}
+button,a,summary{ -webkit-tap-highlight-color:transparent }
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid #8eb6ff;outline-offset:3px}
+@media(min-width:900px){
+ .hero{display:block}
+ .analysis{gap:12px}
+ .riskgrid{gap:10px}
+ .compact-module>.section>.panel{padding:18px}
+}
+@media(max-width:600px){
+ .head{gap:8px}.logo{width:36px;height:36px}
+ h1{font-size:15px}.eyebrow{font-size:8px;letter-spacing:.12em}
+ .status{font-size:9px;padding:6px 8px}
+ .hero{border-radius:13px}
+ .marketrow{align-items:flex-start}
+ .chartbox{height:210px}
+ .analysis{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ .signal{padding:9px 8px}.signal small{font-size:8px}.signal strong{font-size:12px}.signal em{font-size:8px}
+ .console{gap:6px}
+ .metric{padding:9px 7px}
+ .riskgrid{gap:6px}
+ .risk{padding:9px 7px}
+ .risk b{font-size:13px}
+ .actions{gap:7px}
+ .tradebtn{padding:13px 6px}
+ .optioncards{gap:8px}
+ .optioncard{padding:10px}
+ .compact-module>summary{padding:13px 12px;font-size:10px}
+}
+@media(max-width:380px){
+ .analysis{grid-template-columns:1fr}
+ .optioncards{grid-template-columns:1fr}
+}
+
 </style>
 </head>
 <body>
