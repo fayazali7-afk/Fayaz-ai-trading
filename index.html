@@ -402,7 +402,9 @@ async function loadOptionRecommendation(sym,side){
    el('use'+s).disabled=true;
    el('use'+s).onclick=()=>{const latest=quotes?.[x.contract];const seconds=latest?(Date.now()-new Date(latest.received_at).getTime())/1000:999;if(!marketSessionOpen()||!latest||seconds<0||seconds>=20){el(p+'State').textContent='WAIT · FRESH LIVE TICK REQUIRED';el('use'+s).disabled=true;return}el('demoSide').value=s;el('demoEntry').value=Number(latest.ltp).toFixed(2);el('demoStatus').textContent=s+' premium copied from fresh FYERS option socket tick. Paper only; verify spread and risk.';document.querySelector('#demoSide').scrollIntoView({behavior:'smooth',block:'center'})};
   });
-  el('optionWarning').textContent=d.warning||'Snapshot only. No broker order sent.';
+  const reasonLines=['CE','PE'].map(s=>{const q=diag[s]||{};return s+': rows '+(q.rows||0)+', missing fields '+(q.missing_fields||0)+', bad quote '+(q.bad_quote||0)+', low volume '+(q.low_volume||0)+', low OI '+(q.low_oi||0)+', wide spread '+(q.wide_spread||0)+', missing Delta '+(q.missing_delta||0)}).join(' | ');
+  const rejectLines=['CE','PE'].map(s=>{const x=d.contracts[s];return !x?.ok?s+' rejected: '+(x?.reason||'No eligible contract'):s+' selected: '+x.contract}).join(' | ');
+  el('optionWarning').textContent=(d.warning||'Snapshot only. No broker order sent.')+' Diagnostics: '+reasonLines+'. '+rejectLines+'.';
   // Keep legacy hidden values populated for backward-compatible status display.
   const chosen=d.contracts[signal==='BUY PE'?'PE':'CE'];
   if(chosen?.ok){el('optionContract').textContent=chosen.contract;el('optionReason').textContent=chosen.selection;el('optionExpiry').textContent=chosen.expiry||'—';el('optionStrike').textContent=chosen.strike+' '+chosen.side;el('optionPremium').textContent='₹'+chosen.premium_ltp;el('optionBidAsk').textContent='Bid ₹'+chosen.bid+' / Ask ₹'+chosen.ask;el('optionDelta').textContent=chosen.delta;el('optionSpread').textContent=chosen.spread_pct+'%';el('optionVolume').textContent=chosen.volume;el('optionOI').textContent=chosen.open_interest}
