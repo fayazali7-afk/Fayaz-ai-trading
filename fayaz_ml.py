@@ -52,6 +52,58 @@ def _softmax(z):
     m=max(z); ex=[math.exp(max(-40,min(40,x-m))) for x in z]; s=sum(ex)
     return [x/s for x in ex]
 
+def _walk_forward_metrics(samples, horizon=3, epochs=35):
+    """Three expanding-window chronological folds; each fold has a purge gap."""
+    n=len(samples); folds=[]
+    for fraction in (0.55,0.65,0.75):
+        train_end=int(n*fraction)
+        test_end=min(n,train_end+max(40,int(n*0.10)))
+        trainset=samples[:train_end]
+        testset=samples[min(n,train_end+horizon):test_end]
+        if len(trainset)<100 or len(testset)<20:
+            continue
+        means=[sum(x[0][j] for x in trainset)/len(trainset) for j in range(len(FEATURE_NAMES))]
+        stds=[]
+        for j,m in enumerate(means):
+            v=sum((x[0][j]-m)**2 for x in trainset)/len(trainset)
+            stds.append(math.sqrt(v) or 1.0)
+        def norm(f): return [(f[j]-means[j])/stds[j] for j in range(len(FEATURE_NAMES))]
+        xs=[norm(x[0]) for x in trainset]; ys=[x[1] for x in trainset]
+        counts=[ys.count(k) for k in range(3)]
+        weights=[[0.0]*(len(FEATURE_NAMES)+1) for _ in range(3)]
+        for _ in range(epochs):
+            grads=[[0.0]*(len(FEATURE_NAMES)+1) for _ in range(3)]
+            for x,y in zip(xs,ys):
+                xx=[1.0]+x
+                p=_softmax([sum(w*v for w,v in zip(row,xx)) for row in weights])
+                sample_weight=len(ys)/(3*max(1,counts[y]))
+                for k in range(3):
+                    err=(p[k]-(1 if y==k else 0))*sample_weight
+                    for j,v in enumerate(xx): grads[k][j]+=err*v
+            for k in range(3):
+                for j in range(len(weights[k])):
+                    g=grads[k][j]/len(xs)+(0.002*weights[k][j] if j else 0)
+                    weights[k][j]-=0.08*g
+        actual=[0,0,0]; predicted=[0,0,0]; correct_by_class=[0,0,0]; correct=0
+        for feat,label in testset:
+            actual[label]+=1
+            xx=[1.0]+norm(feat)
+            p=_softmax([sum(w*v for w,v in zip(row,xx)) for row in weights])
+            pred=max(range(3),key=lambda k:p[k]); predicted[pred]+=1
+            if pred==label: correct+=1; correct_by_class[label]+=1
+        accuracy=correct/len(testset)
+        balanced=sum(correct_by_class[k]/max(1,actual[k]) for k in range(3))/3
+        baseline=max(actual)/len(testset)
+        folds.append({"train_rows":len(trainset),"test_rows":len(testset),
+                      "accuracy":round(accuracy,4),"balanced_accuracy":round(balanced,4),
+                      "baseline_accuracy":round(baseline,4)})
+    if not folds:
+        return {"folds":[],"accuracy":0.0,"balanced_accuracy":0.0,"baseline_accuracy":0.0}
+    return {"folds":folds,
+            "accuracy":round(sum(x["accuracy"] for x in folds)/len(folds),4),
+            "balanced_accuracy":round(sum(x["balanced_accuracy"] for x in folds)/len(folds),4),
+            "baseline_accuracy":round(sum(x["baseline_accuracy"] for x in folds)/len(folds),4)}
+
 def train(rows, horizon=3, threshold=0.0005, epochs=320, symbol=None):
     samples=[]
     for i in range(35, len(rows)-horizon):
@@ -106,7 +158,10 @@ def train(rows, horizon=3, threshold=0.0005, epochs=320, symbol=None):
     baseline=max(actual_counts)/len(testset)
     accuracy=correct/len(testset)
     balanced=sum(recalls)/3
-    low_edge=accuracy<=baseline or balanced<0.40
+    walk_forward=_walk_forward_metrics(samples,horizon=horizon,epochs=min(epochs,35))
+    low_edge=(accuracy<=baseline or balanced<0.40 or
+              walk_forward["accuracy"]<=walk_forward["baseline_accuracy"] or
+              walk_forward["balanced_accuracy"]<0.40)
     class_metrics={name:{'precision':round(precisions[k],4),'recall':round(recalls[k],4),'actual':actual_counts[k],'predicted':pred_counts[k]} for k,name in enumerate(('BEARISH','NEUTRAL','BULLISH'))}
     model={"version":"FAYAZ-ML-2","created_at":int(time.time()),"features":FEATURE_NAMES,
         "means":means,"stds":stds,"weights":weights,"classes":["BEARISH","NEUTRAL","BULLISH"],
@@ -115,13 +170,14 @@ def train(rows, horizon=3, threshold=0.0005, epochs=320, symbol=None):
         "balanced_accuracy":balanced,"baseline_accuracy":baseline,
         "test_class_counts":pred_counts,"actual_test_class_counts":actual_counts,
         "confusion_matrix":confusion,"class_metrics":class_metrics,
+        "walk_forward":walk_forward,
         "purge_gap_candles":horizon,"low_edge":low_edge,"symbol":symbol or "default"}
     path=_model_path(symbol)
     os.makedirs(os.path.dirname(path) or ".",exist_ok=True)
     tmp=path+".tmp"
     with open(tmp,"w",encoding="utf-8") as f: json.dump(model,f)
     os.replace(tmp,path)
-    return {k:model[k] for k in ("version","train_samples","test_samples","class_counts","test_class_counts","actual_test_class_counts","confusion_matrix","class_metrics","purge_gap_candles","low_edge","test_accuracy","balanced_accuracy","baseline_accuracy","created_at")}
+    return {k:model[k] for k in ("version","train_samples","test_samples","class_counts","test_class_counts","actual_test_class_counts","confusion_matrix","class_metrics","walk_forward","purge_gap_candles","low_edge","test_accuracy","balanced_accuracy","baseline_accuracy","created_at")}
 
 def load_model(symbol=None):
     path=_model_path(symbol)
