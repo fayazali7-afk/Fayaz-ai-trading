@@ -140,7 +140,7 @@ body{background:radial-gradient(ellipse at 50% -12%,#063d7b 0,transparent 43%),l
 <div class="riskgrid" style="margin-top:10px">
 <div class="risk"><small>ML MODEL</small><b id="mlModelStatus">NOT TRAINED</b></div>
 <div class="risk"><small>ML PREDICTION</small><b id="mlPrediction">WAIT</b></div>
-<div class="risk"><small>HOLDOUT ACCURACY</small><b id="mlAccuracy">—</b></div>
+<div class="risk"><small>HOLDOUT ACCURACY</small><b id="mlAccuracy">—</b></div><div class="risk"><small>BALANCED ACCURACY</small><b id="mlBalancedAccuracy">—</b></div>
 </div>
 <p class="note" id="mlProbabilities">ML class probabilities: train model to display BEARISH / NEUTRAL / BULLISH probabilities.</p>
 <p class="note" id="aiAgreement">RULE / ML agreement: ML model not trained. ML output is shown separately and does not alter the rule-based signal.</p>
@@ -296,6 +296,9 @@ async function loadAdvanced(){
   el('mlModelStatus').textContent=ml.available?'TRAINED':'NOT TRAINED';
   el('mlPrediction').textContent=ml.available?(ml.prediction+' · '+Math.round(Math.max(...Object.values(ml.probabilities))*100)+'%'):'WAIT';
   el('mlAccuracy').textContent=ml.available?(Number(ml.test_accuracy*100).toFixed(1)+'%'):'—';
+  el('mlBalancedAccuracy').textContent=ml.available?(Number((ml.balanced_accuracy??0)*100).toFixed(1)+'%'):'—';
+  const mlWeak=ml.available&&(Number(ml.test_accuracy)<0.40||Number(ml.test_accuracy)<=Number(ml.baseline_accuracy||0));
+  el('mlModelStatus').textContent=ml.available?(mlWeak?'TRAINED · LOW EDGE':'TRAINED · CHECK VALIDATION'):'NOT TRAINED';
   if(ml.available){const p=ml.probabilities||{};el('mlProbabilities').textContent='ML probabilities · Bear '+Math.round((p.BEARISH||0)*100)+'% · Neutral '+Math.round((p.NEUTRAL||0)*100)+'% · Bull '+Math.round((p.BULLISH||0)*100)+'%';}else{el('mlProbabilities').textContent='ML class probabilities: model not trained yet.';}
   const ruleSide=(d.trend==='BULLISH'?'BULLISH':d.trend==='BEARISH'?'BEARISH':'NEUTRAL');
   el('aiAgreement').textContent=ml.available?'Rule / ML comparison · '+(ruleSide===ml.prediction?'AGREE':'DIFFER')+' · '+ruleSide+' vs '+ml.prediction+'. ML is a separate model output; it does not override the rule signal.':'Rule / ML comparison: ML model not trained. Rule-based analysis remains separate.';
@@ -364,6 +367,8 @@ async function loadOptionRecommendation(sym,side){
  const clearSide=s=>{
   const p=s.toLowerCase();
   ['Contract','Premium','ExpiryStrike','BidAsk','Delta','Spread','Volume','OI','IV'].forEach(k=>{const n=el(p+k);if(n)n.textContent=k==='Contract'?'NO ELIGIBLE CONTRACT':'—'});
+  const plan=el(p+'Plan');if(plan)plan.textContent='No eligible contract for this index. See scanner rejection reason below.';
+  const canvas=el(p+'OptionChart');if(canvas){const ctx=canvas.getContext('2d');ctx.clearRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#a9bed2';ctx.font='12px sans-serif';ctx.fillText('No eligible option contract',10,55);}
   el(p+'State').textContent='WAIT · no qualifying contract';
   el('use'+s).disabled=true;
  };
@@ -377,7 +382,7 @@ async function loadOptionRecommendation(sym,side){
   el('optionBoardStatus').textContent=(d.symbol||sym)+' · Expiry '+(d.expiry||'not available')+' · FYERS option chain · '+(d.market_open?'MARKET OPEN':'MARKET CLOSED · SNAPSHOT ONLY');
   ['CE','PE'].forEach(s=>{
    const x=d.contracts[s],p=s.toLowerCase();
-   if(!x||!x.ok){clearSide(s);el(p+'State').textContent=x?.reason||'No liquid contract';return}
+   if(!x||!x.ok){clearSide(s);const why=x?.reason||'No eligible contract';el(p+'State').textContent=why;el(p+'Plan').textContent=why;return}
    el(p+'Contract').textContent=x.contract||'—';
    el(p+'Premium').textContent='₹'+Number(x.premium_ltp).toFixed(2);
    el(p+'ExpiryStrike').textContent='Expiry '+(x.expiry||d.expiry||'—')+' · Strike '+x.strike;
@@ -419,7 +424,10 @@ el('trainMlBtn').onclick=async()=>{
   const m=d.metrics||{};
   el('mlModelStatus').textContent='TRAINED · '+m.train_samples+' ROWS';
   el('mlAccuracy').textContent=(Number(m.test_accuracy*100).toFixed(1)+'%');
-  el('mlTrainStatus').textContent='Training complete for '+(d.symbol||el('marketSelect').value)+'. Test rows: '+m.test_samples+' · Balanced accuracy: '+(Number(m.balanced_accuracy*100).toFixed(1))+'% · Historical holdout only; not future returns. Separate model per index. Free server restart may reset model files.';
+  el('mlBalancedAccuracy').textContent=Number((m.balanced_accuracy||0)*100).toFixed(1)+'%';
+  const weak=Number(m.test_accuracy)<0.40||Number(m.test_accuracy)<=Number(m.baseline_accuracy||0);
+  el('mlModelStatus').textContent=weak?'TRAINED · LOW EDGE':'TRAINED · CHECK VALIDATION';
+  el('mlTrainStatus').textContent='Training complete for '+(d.symbol||el('marketSelect').value)+'. Test rows: '+m.test_samples+' · Accuracy: '+(Number(m.test_accuracy*100).toFixed(1))+'% · Balanced: '+(Number(m.balanced_accuracy*100).toFixed(1))+'% · Majority baseline: '+(Number((m.baseline_accuracy||0)*100).toFixed(1))+'%. '+(weak?'LOW EDGE: do not use ML prediction for entries.':'Historical holdout only; validate on paper before use.')+' Separate model per index. Free server restart may reset model files.';
   await loadAdvanced();
  }catch(e){el('mlTrainStatus').textContent='Training: '+e.message}
  finally{b.disabled=false;b.textContent='TRAIN FAYAZ AI MODEL'}
