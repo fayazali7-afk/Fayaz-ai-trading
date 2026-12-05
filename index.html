@@ -431,4 +431,105 @@ buildCompactDashboard();
 
 renderJournal();drawChart();refresh();
 </script>
+
+<script>
+(()=>{
+ const main=document.querySelector('main.wrap');
+ if(!main||document.getElementById('fayazStrategyLab'))return;
+ const style=document.createElement('style');
+ style.textContent=`
+ #fayazStrategyLab .labgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+ #fayazStrategyLab .labfield{min-width:0}
+ #fayazStrategyLab label{display:block;color:#91aac8;font-size:10px;font-weight:800;margin:0 0 5px}
+ #fayazStrategyLab select,#fayazStrategyLab input{width:100%;min-width:0;background:#061226;color:#f5f9ff;border:1px solid #204b78;border-radius:9px;padding:10px;font:inherit;font-size:12px}
+ #fayazStrategyLab .labmetrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+ #fayazStrategyLab .labmetric{background:#061226;border:1px solid #153e68;border-radius:10px;padding:10px;min-width:0}
+ #fayazStrategyLab .labmetric small{display:block;color:#91aac8;font-size:9px}
+ #fayazStrategyLab .labmetric b{display:block;font-size:16px;margin-top:5px;overflow-wrap:anywhere}
+ #fayazStrategyLab .labtable{width:100%;border-collapse:collapse;font-size:10px;min-width:540px}
+ #fayazStrategyLab .labtable th,#fayazStrategyLab .labtable td{text-align:left;padding:8px;border-bottom:1px solid #173657;white-space:nowrap}
+ #fayazStrategyLab .labtable th{color:#00d9ff}
+ #fayazStrategyLab .labstatus{font-size:11px;line-height:1.6;color:#b8cbe0;margin-top:10px}
+ #fayazStrategyLab .labrun{margin-top:10px;width:100%;border:0;border-radius:10px;padding:13px;background:linear-gradient(100deg,#00cde8,#1678ff);color:#001324;font-weight:950}
+ @media(max-width:420px){#fayazStrategyLab .labgrid{grid-template-columns:repeat(2,minmax(0,1fr))}#fayazStrategyLab .labmetrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+ `;
+ document.head.appendChild(style);
+ const details=document.createElement('details');
+ details.id='fayazStrategyLab';details.className='compact-module';
+ details.innerHTML=`
+ <summary>◈ FAYAZ STRATEGY LAB · BACKTEST & COMPARE</summary>
+ <section class="section"><div class="panel">
+ <p class="note">Loaded NIFTY / BANK NIFTY 5-minute candles-ல் strategy-களை test செய்யலாம். இது index-point simulation; option premium P&amp;L அல்ல. Live orders அனுப்பாது.</p>
+ <div class="labgrid">
+  <div class="labfield"><label>STRATEGY</label><select id="flStrategy"><option value="cpr">CPR + EMA20 + 15m trend</option><option value="vwap">VWAP + EMA9/20 trend</option><option value="orb">Opening Range Breakout</option></select></div>
+  <div class="labfield"><label>SLIPPAGE (INDEX POINTS / SIDE)</label><input id="flSlip" type="number" min="0" max="10" step=".1" value="0.5"></div>
+  <div class="labfield"><label>CHARGES (₹ / ROUND TRIP)</label><input id="flFees" type="number" min="0" max="500" step="1" value="40"></div>
+  <div class="labfield"><label>REWARD : RISK</label><select id="flRR"><option value="1.5">1 : 1.5</option><option value="2">1 : 2</option><option value="1">1 : 1</option></select></div>
+  <div class="labfield"><label>MAX TRADES / DAY</label><select id="flMax"><option>1</option><option>2</option><option>3</option></select></div>
+  <div class="labfield"><label>DATA WINDOW</label><select id="flWindow"><option value="all">All loaded candles</option><option value="500">Last 500 candles</option><option value="200">Last 200 candles</option></select></div>
+ </div>
+ <button class="labrun" id="flRun">RUN HISTORICAL BACKTEST</button>
+ <div id="flStatus" class="labstatus">முதலில் Historical Data பகுதியில் FYERS 5-minute candles அல்லது CSV load செய்யவும்.</div>
+ <div class="labmetrics">
+  <div class="labmetric"><small>TRADES</small><b id="flTrades">—</b></div><div class="labmetric"><small>WIN RATE</small><b id="flWin">—</b></div><div class="labmetric"><small>NET INDEX POINTS</small><b id="flNet">—</b></div>
+  <div class="labmetric"><small>PROFIT FACTOR</small><b id="flPF">—</b></div><div class="labmetric"><small>MAX DRAWDOWN (PTS)</small><b id="flDD">—</b></div><div class="labmetric"><small>AVG / TRADE (PTS)</small><b id="flAvg">—</b></div>
+ </div>
+ <div class="scroll"><table class="labtable"><thead><tr><th>DATE / TIME</th><th>SIDE</th><th>ENTRY</th><th>EXIT</th><th>REASON</th><th>NET PTS</th></tr></thead><tbody id="flRows"><tr><td colspan="6">No backtest run yet</td></tr></tbody></table></div>
+ <p class="note">Model assumptions: signal candle close → next candle open entry; SL/target checked on following candles; if SL and target hit in the same candle, SL is assumed first (conservative); open trades are closed at 15:20 IST. Slippage and charges are deducted. Past simulation is not a profit guarantee.</p>
+ </div></section>`;
+ const optionSection=[...main.querySelectorAll('section.section')].find(s=>(s.querySelector('h2')?.textContent||'').includes('LIVE CE / PE OPTION BOARD'));
+ if(optionSection)optionSection.after(details);else{const hero=main.querySelector('.hero');if(hero)hero.after(details);else main.prepend(details)}
+ const $=id=>document.getElementById(id);
+ const istDate=ts=>new Date(ts*1000).toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'});
+ const istTime=ts=>new Date(ts*1000).toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit',hour12:false});
+ const ema=(v,p)=>{if(v.length<p)return[];let k=2/(p+1),x=v.slice(0,p).reduce((a,b)=>a+b,0)/p,o=Array(p-1).fill(null);o.push(x);for(let i=p;i<v.length;i++){x=v[i]*k+x*(1-k);o.push(x)}return o};
+ function backtest(){
+  const source=(window.candleData||[]).filter(r=>Array.isArray(r)&&r.length>=6).slice();
+  const win=$('flWindow').value==='all'?source:source.slice(-Number($('flWindow').value));
+  if(win.length<80){$('flStatus').textContent='குறைந்தது 80 valid 5-minute candles தேவை. Historical Data பகுதியில் 5-minute data load செய்யவும்.';return}
+  const rows=win.map(r=>r.map(Number)).filter(r=>r.every(Number.isFinite)).sort((a,b)=>a[0]-b[0]);
+  if(rows.length<80){$('flStatus').textContent='Valid candle data போதவில்லை.';return}
+  const closes=rows.map(r=>r[4]),e9=ema(closes,9),e20=ema(closes,20);
+  const byDay={};rows.forEach((r,i)=>{const d=istDate(r[0]);(byDay[d]??=[]).push(i)});
+  const prevLevels={};let prev=null;
+  Object.keys(byDay).sort().forEach(d=>{if(prev){const p=byDay[prev].map(i=>rows[i]);const h=Math.max(...p.map(r=>r[2])),l=Math.min(...p.map(r=>r[3])),c=p[p.length-1][4],pivot=(h+l+c)/3,bc=(h+l)/2,tc=2*pivot-bc;prevLevels[d]={lo:Math.min(bc,tc),hi:Math.max(bc,tc)}}prev=d});
+  const vwap=new Array(rows.length).fill(null),cum={};
+  rows.forEach((r,i)=>{const d=istDate(r[0]),v=Math.max(0,r[5]),typ=(r[2]+r[3]+r[4])/3;cum[d]??={pv:0,vol:0};cum[d].pv+=typ*v;cum[d].vol+=v;vwap[i]=cum[d].vol?cum[d].pv/cum[d].vol:null});
+  const agg15=[];rows.forEach((r,i)=>{const key=Math.floor(r[0]/900);let b=agg15[agg15.length-1];if(!b||b.key!==key){b={key,close:r[4],time:r[0]};agg15.push(b)}else b.close=r[4]});
+  const trendAt=i=>{const k=Math.floor(rows[i][0]/900),hist=agg15.filter(x=>x.key<k).map(x=>x.close);if(hist.length<20)return 0;const e=ema(hist,20);return hist[hist.length-1]>e[e.length-1]?1:hist[hist.length-1]<e[e.length-1]?-1:0};
+  const slip=Math.max(0,Number($('flSlip').value)||0),fees=Math.max(0,Number($('flFees').value)||0),rr=Number($('flRR').value),maxDay=Number($('flMax').value),mode=$('flStrategy').value;
+  let trades=[],dayCount={},pos=null;
+  function closePos(i,price,why){const r=rows[i],exit=price+(pos.side==='CE'?-slip:slip),gross=(exit-pos.entry)*(pos.side==='CE'?1:-1),net=gross-2*slip-fees/Math.max(1,pos.qty||1);trades.push({time:pos.time,side:pos.side,entry:pos.entry,exit,why,net,date:istDate(pos.ts)});pos=null}
+  for(let i=30;i<rows.length-1;i++){
+   const r=rows[i],next=rows[i+1],day=istDate(r[0]),tm=istTime(r[0]);
+   if(pos){
+    if(day!==pos.date){closePos(i-1,rows[i-1][4],'DAY END');}
+    else{const hitSL=pos.side==='CE'?r[3]<=pos.sl:r[2]>=pos.sl,hitTP=pos.side==='CE'?r[2]>=pos.tp:r[3]<=pos.tp;
+     if(hitSL)closePos(i,pos.sl,'STOP LOSS');else if(hitTP)closePos(i,pos.tp,'TARGET');else if(tm>='15:20')closePos(i,r[4],'15:20 EXIT');
+    }
+   }
+   if(pos||tm>='15:15'||tm<'09:30'||!e20[i]||!e20[i-1])continue;
+   if((dayCount[day]||0)>=maxDay)continue;
+   let side=null,signalLow=r[3],signalHigh=r[2];
+   const trend=trendAt(i),level=prevLevels[day];
+   if(mode==='cpr'&&level){if(r[4]>level.hi&&rows[i-1][4]<=level.hi&&r[4]>e20[i]&&trend===1)side='CE';if(r[4]<level.lo&&rows[i-1][4]>=level.lo&&r[4]<e20[i]&&trend===-1)side='PE'}
+   if(mode==='vwap'&&vwap[i]!=null){if(r[4]>vwap[i]&&e9[i]>e20[i]&&r[4]>e20[i]&&trend===1)side='CE';if(r[4]<vwap[i]&&e9[i]<e20[i]&&r[4]<e20[i]&&trend===-1)side='PE'}
+   if(mode==='orb'){const ix=byDay[day]||[],first=ix.filter(j=>istTime(rows[j][0])<'09:45');if(first.length){const op=first.map(j=>rows[j]);const oh=Math.max(...op.map(x=>x[2])),ol=Math.min(...op.map(x=>x[3]));if(tm>='09:45'&&r[4]>oh&&r[4]>e20[i]&&trend===1)side='CE';if(tm>='09:45'&&r[4]<ol&&r[4]<e20[i]&&trend===-1)side='PE'}}
+   if(!side)continue;
+   const entry=next[1]+(side==='CE'?slip:-slip),sl=side==='CE'?signalLow:signalHigh,risk=Math.abs(entry-sl);
+   if(!(risk>0&&risk<Math.max(100,entry*.01)))continue;
+   pos={side,entry,sl,tp:entry+(side==='CE'?1:-1)*risk*rr,time:istTime(next[0]),ts:next[0],date:istDate(next[0])};dayCount[day]=(dayCount[day]||0)+1;
+  }
+  if(pos)closePos(rows.length-1,rows[rows.length-1][4],'DATA END');
+  const net=trades.reduce((a,t)=>a+t.net,0),wins=trades.filter(t=>t.net>0),losses=trades.filter(t=>t.net<=0),gp=wins.reduce((a,t)=>a+t.net,0),gl=Math.abs(losses.reduce((a,t)=>a+t.net,0));
+  let eq=0,peak=0,dd=0;trades.forEach(t=>{eq+=t.net;peak=Math.max(peak,eq);dd=Math.max(dd,peak-eq)});
+  $('flTrades').textContent=trades.length;$('flWin').textContent=trades.length?(wins.length/trades.length*100).toFixed(1)+'%':'—';
+  $('flNet').textContent=trades.length?net.toFixed(2)+' pts':'—';$('flPF').textContent=gl?(gp/gl).toFixed(2):gp?'∞':'—';$('flDD').textContent=trades.length?dd.toFixed(2):'—';$('flAvg').textContent=trades.length?(net/trades.length).toFixed(2):'—';
+  $('flRows').innerHTML=trades.length?trades.slice(-50).reverse().map(t=>'<tr><td>'+t.date+' '+t.time+'</td><td>'+t.side+'</td><td>'+t.entry.toFixed(2)+'</td><td>'+t.exit.toFixed(2)+'</td><td>'+t.why+'</td><td style="color:'+(t.net>=0?'#00e69a':'#ff426b')+'">'+t.net.toFixed(2)+'</td></tr>').join(''):'<tr><td colspan="6">No qualifying trades in this data window</td></tr>';
+  $('flStatus').textContent='Backtest complete · '+rows.length+' candles · '+Object.keys(byDay).length+' sessions · '+mode.toUpperCase()+' · index points only. No orders placed.';
+ }
+ $('flRun').addEventListener('click',()=>{try{backtest()}catch(e){$('flStatus').textContent='Backtest error: '+e.message}});
+ window.addEventListener('resize',()=>{});
+})();
+</script>
 </body></html>
