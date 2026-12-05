@@ -457,10 +457,44 @@ def fyers_option_recommendation():
 
 @app.get("/api/fayaz-ai/status")
 def fayaz_ai_status():
-    # The user's independent FAYAZ AI model endpoint is not yet deployed/configured.
-    return jsonify({"name":"FAYAZ AI","connected":bool(os.getenv("FAYAZ_AI_ENDPOINT")),
-        "mode":"external_user_model" if os.getenv("FAYAZ_AI_ENDPOINT") else "rule_engine_fallback",
-        "message":"FAYAZ AI endpoint configured" if os.getenv("FAYAZ_AI_ENDPOINT") else "Built-in explainable strategy engine active; connect the independent FAYAZ AI model when its API endpoint is deployed."})
+    # Internal FAYAZ AI Core v1 is served by this app; this is deterministic analysis,
+    # not a trained neural model or a third-party LLM.
+    return jsonify({
+        "name": "FAYAZ AI CORE",
+        "connected": True,
+        "ready": True,
+        "mode": "internal_rule_engine_v1",
+        "model_type": "explainable_multi_indicator_rules",
+        "trained_ml_model": False,
+        "analysis_endpoint": "/api/fayaz-ai/analyze",
+        "market_data_provider": "FYERS",
+        "orders_enabled": False,
+        "message": "FAYAZ AI Core v1 API online. Rule-based analysis active; independent ML model training/deployment is a separate pending phase."
+    })
+
+@app.get("/api/fayaz-ai/analyze")
+def fayaz_ai_analyze():
+    if not access_token:
+        return jsonify({"ok": False, "name": "FAYAZ AI CORE", "signal": "WAIT",
+                        "error": "FYERS login required", "orders_enabled": False}), 401
+    symbol = request.args.get("symbol", SYMBOLS[0])
+    if symbol not in SYMBOLS:
+        return jsonify({"ok": False, "name": "FAYAZ AI CORE", "signal": "WAIT",
+                        "error": "Unsupported symbol", "orders_enabled": False}), 400
+    try:
+        result = advanced_analysis(symbol)
+        result.update({
+            "engine": "FAYAZ AI CORE v1",
+            "model_type": "explainable_multi_indicator_rules",
+            "trained_ml_model": False,
+            "data_source": "FYERS historical candles",
+            "orders_enabled": False
+        })
+        return jsonify(result)
+    except Exception as exc:
+        app.logger.exception("FAYAZ AI Core analysis failed")
+        return jsonify({"ok": False, "name": "FAYAZ AI CORE", "signal": "WAIT",
+                        "error": str(exc)[:250], "orders_enabled": False}), 502
 
 @app.get("/api/status")
 def api_status():
