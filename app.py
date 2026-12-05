@@ -429,10 +429,13 @@ def fyers_option_recommendation():
     underlying=request.args.get("symbol",SYMBOLS[0])
     requested=request.args.get("side","BOTH").upper()
     if underlying not in SYMBOLS or requested not in ("CE","PE","BOTH"):
-        return jsonify({"ok":False,"signal":"WAIT","reason":"Valid NIFTY/BANKNIFTY symbol and CE/PE/BOTH side required","orders_enabled":False}),400
+        return jsonify({"ok":False,"signal":"WAIT","reason":"Valid NIFTY/BANKNIFTY/SENSEX symbol and CE/PE/BOTH side required","orders_enabled":False}),400
     try:
+        from zoneinfo import ZoneInfo
+        ist=datetime.now(ZoneInfo("Asia/Kolkata"))
+        market_open=ist.weekday()<5 and (ist.hour*60+ist.minute)>=555 and (ist.hour*60+ist.minute)<930
         client=fyers_client()
-        raw=client.optionchain(data={"symbol":underlying,"strikecount":10,"timestamp":"","greeks":"1"})
+        raw=client.optionchain(data={"symbol":underlying,"strikecount":20,"timestamp":"","greeks":"1"})
         if not isinstance(raw,dict) or raw.get("s")!="ok":
             raise RuntimeError((raw or {}).get("message","FYERS option-chain request failed"))
         data=raw.get("data") or {}
@@ -441,29 +444,53 @@ def fyers_option_recommendation():
         expiry=expiry_rows[0] if expiry_rows else {}
         sides=("CE","PE") if requested=="BOTH" else (requested,)
         contracts={}
+        diagnostics={}
         for side in sides:
             candidates=[]
+            stats={"rows":0,"missing_fields":0,"bad_quote":0,"low_volume":0,"low_oi":0,"wide_spread":0,"missing_delta":0}
             for item in chain:
-                if item.get("option_type")!=side:
+                if str(item.get("option_type","")).upper()!=side:
                     continue
+                stats["rows"]+=1
                 try:
                     ltp=float(item.get("ltp") or 0); bid=float(item.get("bid") or 0); ask=float(item.get("ask") or 0)
                     volume=float(item.get("volume") or 0); oi=float(item.get("oi") or 0)
-                    delta=float((item.get("greeks") or {}).get("delta"))
                     strike=float(item.get("strike_price"))
                 except (TypeError,ValueError):
+                    stats["missing_fields"]+=1
                     continue
-                if ltp<=0 or bid<=0 or ask<=0 or ask<bid or volume<1000 or oi<5000:
+                if ltp<=0 or bid<=0 or ask<=0 or ask<bid:
+                    stats["bad_quote"]+=1
+                    continue
+                if volume<1000:
+                    stats["low_volume"]+=1
+                    continue
+                if oi<5000:
+                    stats["low_oi"]+=1
                     continue
                 mid=(bid+ask)/2
                 spread_pct=((ask-bid)/mid)*100 if mid>0 else 100
                 if spread_pct>3.0:
+                    stats["wide_spread"]+=1
+                    continue
+                greeks=item.get("greeks") or {}
+                try:
+                    delta=float(greeks.get("delta"))
+                except (TypeError,ValueError):
+                    stats["missing_delta"]+=1
                     continue
                 target_delta=0.50 if side=="CE" else -0.50
                 score=abs(delta-target_delta)*100 + spread_pct*2 - min(volume/100000,5)*0.5
                 candidates.append((score,item,spread_pct,delta,strike,ltp,bid,ask,volume,oi))
+            diagnostics[side]=stats
             if not candidates:
-                contracts[side]={"ok":False,"side":side,"reason":"No liquid contract passed spread, volume, OI and delta filters."}
+                if stats["rows"]==0:
+                    reason="FYERS option chain returned no "+side+" rows for this index/expiry."
+                elif stats["missing_delta"]==stats["rows"]:
+                    reason="FYERS returned "+side+" rows but Delta Greeks are missing; safe selection withheld."
+                else:
+                    reason="No "+side+" contract passed quote, volume, OI, spread and Delta checks."
+                contracts[side]={"ok":False,"side":side,"reason":reason}
                 continue
             candidates.sort(key=lambda x:x[0])
             _,item,spread_pct,delta,strike,ltp,bid,ask,volume,oi=candidates[0]
@@ -473,24 +500,24 @@ def fyers_option_recommendation():
                 "spread_pct":round(spread_pct,2),"delta":round(delta,3),"iv":(item.get("greeks") or {}).get("iv"),
                 "volume":int(volume),"open_interest":int(oi),
                 "selection":"Nearest expiry; liquid strike nearest 0.50 absolute delta with spread <=3%."}
-        # Subscribe selected CE/PE contracts to the same FYERS data socket.
-        # Index-only subscription is not enough for a streaming option board.
-        new_symbols = [v.get("contract") for v in contracts.values() if v.get("ok") and v.get("contract")]
+        new_symbols=[v.get("contract") for v in contracts.values() if v.get("ok") and v.get("contract")]
         if new_symbols:
             with lock:
-                to_add = [s for s in new_symbols if s not in active_symbols]
+                to_add=[s for s in new_symbols if s not in active_symbols]
                 active_symbols.update(new_symbols)
-                ws = socket
+                ws=socket
             if ws and to_add:
                 try:
-                    ws.subscribe(symbols=to_add, data_type="SymbolUpdate")
+                    ws.subscribe(symbols=to_add,data_type="SymbolUpdate")
                 except Exception as sub_exc:
-                    app.logger.warning("FYERS option subscription failed: %s", str(sub_exc)[:200])
+                    app.logger.warning("FYERS option subscription failed: %s",str(sub_exc)[:200])
         with lock:
-            live_quotes = {s: dict(ticks[s]) for s in new_symbols if s in ticks}
+            live_quotes={s:dict(ticks[s]) for s in new_symbols if s in ticks}
         return jsonify({"ok":True,"symbol":underlying,"expiry":expiry.get("date"),
-            "contracts":contracts,"live_quotes":live_quotes,"server_time":now(),
-            "warning":"Option-chain snapshot plus socket quotes when available. A quote is live only while its received_at age is under 20 seconds. No broker order is sent.",
+            "contracts":contracts,"diagnostics":diagnostics,"chain_rows":len(chain),
+            "expiry_count":len(expiry_rows),"market_open":market_open,
+            "live_quotes":live_quotes,"server_time":now(),
+            "warning":"Option-chain bid/ask/LTP are snapshots. A quote is LIVE only with a fresh option WebSocket tick under 20 seconds during market hours. No broker order is sent.",
             "orders_enabled":False})
     except Exception as exc:
         app.logger.exception("FYERS option-chain selection failed")
