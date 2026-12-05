@@ -64,9 +64,11 @@ def train(rows, horizon=3, threshold=0.0005, epochs=320, symbol=None):
         samples.append((f,label))
     if len(samples)<150:
         raise ValueError("At least 150 labelled examples are required; load more historical candles.")
+    # Chronological holdout with a purge gap: remove test labels whose forward-return windows overlap the training edge.
     cut=max(100,int(len(samples)*0.8))
-    cut=min(cut,len(samples)-30)
-    trainset,testset=samples[:cut],samples[cut:]
+    cut=min(cut,len(samples)-horizon-30)
+    trainset=samples[:cut]
+    testset=samples[cut+horizon:]
     means=[sum(x[0][j] for x in trainset)/len(trainset) for j in range(len(FEATURE_NAMES))]
     stds=[]
     for j,m in enumerate(means):
@@ -92,21 +94,28 @@ def train(rows, horizon=3, threshold=0.0005, epochs=320, symbol=None):
                 g=grads[k][j]/len(xs)+(reg*weights[k][j] if j else 0)
                 weights[k][j]-=lr*g
     correct=0; pred_counts=[0,0,0]; actual_counts=[0,0,0]; class_correct=[0,0,0]
+    confusion=[[0,0,0] for _ in range(3)]
     for f,y in testset:
         actual_counts[y]+=1
         xx=[1.0]+norm(f); p=_softmax([sum(w*v for w,v in zip(row,xx)) for row in weights])
         pred=max(range(3),key=lambda k:p[k]); pred_counts[pred]+=1
+        confusion[y][pred]+=1
         if pred==y: correct+=1; class_correct[y]+=1
     recalls=[class_correct[k]/max(1,actual_counts[k]) for k in range(3)]
+    precisions=[confusion[k][k]/max(1,pred_counts[k]) for k in range(3)]
     baseline=max(actual_counts)/len(testset)
     accuracy=correct/len(testset)
     balanced=sum(recalls)/3
+    low_edge=accuracy<=baseline or balanced<0.40
+    class_metrics={name:{'precision':round(precisions[k],4),'recall':round(recalls[k],4),'actual':actual_counts[k],'predicted':pred_counts[k]} for k,name in enumerate(('BEARISH','NEUTRAL','BULLISH'))}
     model={"version":"FAYAZ-ML-2","created_at":int(time.time()),"features":FEATURE_NAMES,
         "means":means,"stds":stds,"weights":weights,"classes":["BEARISH","NEUTRAL","BULLISH"],
         "horizon_candles":horizon,"label_threshold":threshold,"train_samples":len(trainset),
         "test_samples":len(testset),"class_counts":counts,"test_accuracy":accuracy,
         "balanced_accuracy":balanced,"baseline_accuracy":baseline,
-        "test_class_counts":pred_counts,"actual_test_class_counts":actual_counts,"symbol":symbol or "default"}
+        "test_class_counts":pred_counts,"actual_test_class_counts":actual_counts,
+        "confusion_matrix":confusion,"class_metrics":class_metrics,
+        "purge_gap_candles":horizon,"low_edge":low_edge,"symbol":symbol or "default"}
     path=_model_path(symbol)
     os.makedirs(os.path.dirname(path) or ".",exist_ok=True)
     tmp=path+".tmp"
