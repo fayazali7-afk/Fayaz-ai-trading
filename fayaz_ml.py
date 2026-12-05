@@ -1,9 +1,14 @@
 """FAYAZ AI trainable, explainable 3-class logistic model.
 Uses only Python standard library. Not an execution system or a profitability guarantee.
 """
-import json, math, os, time
+import json, math, os, time, re
 
-MODEL_PATH = os.getenv("FAYAZ_MODEL_PATH", "/tmp/fayaz_ai_model.json")
+MODEL_DIR = os.getenv("FAYAZ_MODEL_DIR", "/tmp/fayaz_ai_models")
+LEGACY_MODEL_PATH = os.getenv("FAYAZ_MODEL_PATH", "/tmp/fayaz_ai_model.json")
+
+def _model_path(symbol=None):
+    key = re.sub(r"[^A-Za-z0-9_-]", "_", str(symbol or "default"))[:80]
+    return os.path.join(MODEL_DIR, key + ".json")
 FEATURE_NAMES = ["ret1", "ret3", "ret6", "ema_gap", "rsi14", "range_pct", "volume_ratio"]
 
 def _ema(values, period):
@@ -47,7 +52,7 @@ def _softmax(z):
     m=max(z); ex=[math.exp(max(-40,min(40,x-m))) for x in z]; s=sum(ex)
     return [x/s for x in ex]
 
-def train(rows, horizon=3, threshold=0.0005, epochs=320):
+def train(rows, horizon=3, threshold=0.0005, epochs=320, symbol=None):
     samples=[]
     for i in range(35, len(rows)-horizon):
         f=_features(rows,i)
@@ -96,20 +101,27 @@ def train(rows, horizon=3, threshold=0.0005, epochs=320):
         "means":means,"stds":stds,"weights":weights,"classes":["BEARISH","NEUTRAL","BULLISH"],
         "horizon_candles":horizon,"label_threshold":threshold,"train_samples":len(trainset),
         "test_samples":len(testset),"class_counts":counts,"test_accuracy":correct/len(testset),
-        "balanced_accuracy":sum(recalls)/3,"test_class_counts":pred_counts}
-    os.makedirs(os.path.dirname(MODEL_PATH) or ".",exist_ok=True)
-    tmp=MODEL_PATH+".tmp"
+        "balanced_accuracy":sum(recalls)/3,"test_class_counts":pred_counts,"symbol":symbol or "default"}
+    path=_model_path(symbol)
+    os.makedirs(os.path.dirname(path) or ".",exist_ok=True)
+    tmp=path+".tmp"
     with open(tmp,"w",encoding="utf-8") as f: json.dump(model,f)
-    os.replace(tmp,MODEL_PATH)
+    os.replace(tmp,path)
     return {k:model[k] for k in ("version","train_samples","test_samples","class_counts","test_class_counts","test_accuracy","balanced_accuracy","created_at")}
 
-def load_model():
+def load_model(symbol=None):
+    path=_model_path(symbol)
     try:
-        with open(MODEL_PATH,encoding="utf-8") as f: return json.load(f)
-    except (OSError,ValueError): return None
+        with open(path,encoding="utf-8") as f: return json.load(f)
+    except (OSError,ValueError):
+        if symbol in (None, "NSE:NIFTY50-INDEX"):
+            try:
+                with open(LEGACY_MODEL_PATH,encoding="utf-8") as f: return json.load(f)
+            except (OSError,ValueError): pass
+        return None
 
-def predict(rows):
-    model=load_model()
+def predict(rows, symbol=None):
+    model=load_model(symbol)
     if not model: return {"available":False,"reason":"Model not trained yet"}
     f=_features(rows,len(rows)-1) if rows else None
     if f is None: return {"available":False,"reason":"Not enough candles for ML features"}
