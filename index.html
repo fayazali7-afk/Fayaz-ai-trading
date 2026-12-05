@@ -288,8 +288,13 @@ el('trainMlBtn').onclick=async()=>{
  const b=el('trainMlBtn');b.disabled=true;b.textContent='TRAINING...';
  el('mlTrainStatus').textContent='FYERS historical candles எடுக்கப்பட்டு chronological train/test validation நடக்கிறது. தயவுசெய்து காத்திருக்கவும்.';
  try{
-  const r=await fetch('/api/fayaz-ai/train?symbol='+encodeURIComponent(el('marketSelect').value),{method:'POST',cache:'no-store'});
-  const d=await r.json();
+  const url='/api/fayaz-ai/train?symbol='+encodeURIComponent(el('marketSelect').value);
+  let r=await fetch(url,{method:'POST',cache:'no-store'}),d=await r.json();
+  if(r.status===403){
+   const key=prompt('Render Settings → Environment → AI_ENDPOINT_TOKEN. Enter the value here only; never send it in chat.');
+   if(!key)throw new Error('Training cancelled. Private training token is required.');
+   r=await fetch(url,{method:'POST',headers:{'X-FAYAZ-TRAIN-TOKEN':key},cache:'no-store'});d=await r.json();
+  }
   if(!d.ok)throw new Error(d.error||'Training failed');
   const m=d.metrics||{};
   el('mlModelStatus').textContent='TRAINED · '+m.train_samples+' ROWS';
