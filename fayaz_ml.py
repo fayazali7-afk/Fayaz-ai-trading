@@ -202,4 +202,5 @@ def predict(rows, symbol=None):
     return {"available":True,"model_version":model["version"],"prediction":model["classes"][k],
         "probabilities":{model["classes"][j]:round(p[j],4) for j in range(3)},
         "test_accuracy":round(model["test_accuracy"],4),"balanced_accuracy":round(model["balanced_accuracy"],4),"baseline_accuracy":round(model.get("baseline_accuracy",0),4),
+        "walk_forward":model.get("walk_forward",{}),"low_edge":model.get("low_edge",True),
         "trained_at":model["created_at"],"horizon_candles":model["horizon_candles"]}
