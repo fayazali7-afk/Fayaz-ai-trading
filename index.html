@@ -134,7 +134,7 @@ body{background:radial-gradient(ellipse at 50% -12%,#063d7b 0,transparent 43%),l
 <section class="section"><h2 class="sectitle">◈ FAYAZ PRO ADVANCED ALGORITHM</h2><div class="panel">
 <div class="analysis">
 <div class="signal"><small>ALGORITHM SIGNAL</small><strong id="advSignal">WAIT</strong><em id="advReason">Waiting for confirmed candles</em></div>
-<div class="signal"><small>CONFIDENCE SCORE</small><strong id="advScore">— / 100</strong><em id="advTrend">Trend not confirmed</em></div>
+<div class="signal"><small>RULE SCORE · NOT ML PROBABILITY</small><strong id="advScore">— / 100</strong><em id="advTrend">Trend not confirmed</em></div>
 <div class="signal"><small>FAYAZ AI LINK</small><strong id="fayazAiState">CORE ONLINE</strong><em id="fayazAiText">Rule engine + trainable ML module</em></div>
 </div>
 <div class="riskgrid" style="margin-top:10px">
@@ -142,6 +142,8 @@ body{background:radial-gradient(ellipse at 50% -12%,#063d7b 0,transparent 43%),l
 <div class="risk"><small>ML PREDICTION</small><b id="mlPrediction">WAIT</b></div>
 <div class="risk"><small>HOLDOUT ACCURACY</small><b id="mlAccuracy">—</b></div>
 </div>
+<p class="note" id="mlProbabilities">ML class probabilities: train model to display BEARISH / NEUTRAL / BULLISH probabilities.</p>
+<p class="note" id="aiAgreement">RULE / ML agreement: ML model not trained. ML output is shown separately and does not alter the rule-based signal.</p>
 <div class="connect"><button class="tradebtn" id="trainMlBtn">TRAIN FAYAZ AI MODEL</button></div>
 <p class="note" id="mlTrainStatus">FYERS login செய்து historical candles கிடைத்த பிறகு model training தொடங்கலாம். Holdout metrics மட்டும்; profit guarantee அல்ல. Model file இப்போது temporary server storage-ல் இருக்கும்.</p>
 <div class="riskgrid" style="margin-top:10px">
@@ -293,6 +295,9 @@ async function loadAdvanced(){
   el('mlModelStatus').textContent=ml.available?'TRAINED':'NOT TRAINED';
   el('mlPrediction').textContent=ml.available?(ml.prediction+' · '+Math.round(Math.max(...Object.values(ml.probabilities))*100)+'%'):'WAIT';
   el('mlAccuracy').textContent=ml.available?(Number(ml.test_accuracy*100).toFixed(1)+'%'):'—';
+  if(ml.available){const p=ml.probabilities||{};el('mlProbabilities').textContent='ML probabilities · Bear '+Math.round((p.BEARISH||0)*100)+'% · Neutral '+Math.round((p.NEUTRAL||0)*100)+'% · Bull '+Math.round((p.BULLISH||0)*100)+'%';}else{el('mlProbabilities').textContent='ML class probabilities: model not trained yet.';}
+  const ruleSide=(d.trend==='BULLISH'?'BULLISH':d.trend==='BEARISH'?'BEARISH':'NEUTRAL');
+  el('aiAgreement').textContent=ml.available?'Rule / ML comparison · '+(ruleSide===ml.prediction?'AGREE':'DIFFER')+' · '+ruleSide+' vs '+ml.prediction+'. ML is a separate model output; it does not override the rule signal.':'Rule / ML comparison: ML model not trained. Rule-based analysis remains separate.';
   if(!d.ok){el('advSignal').textContent=d.signal||'WAIT';el('advReason').textContent=d.reason||d.error||'FYERS login required';return}
   el('advSignal').textContent=d.signal||'WAIT';
   el('advScore').textContent=(d.score??0)+' / 100';
