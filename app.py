@@ -17,6 +17,7 @@ lock = threading.RLock()
 access_token = None
 socket = None
 ticks = {}
+active_symbols = set(SYMBOLS)
 socket_status = {"connected": False, "message": "FYERS login required", "last_error": None}
 history_cache = {}
 history_cache_lock = threading.Lock()
@@ -56,7 +57,7 @@ def on_message(msg):
         ltp = float(msg.get("ltp"))
     except (TypeError, ValueError):
         return
-    if symbol not in SYMBOLS or ltp <= 0:
+    if symbol not in active_symbols or ltp <= 0:
         return
     with lock:
         ticks[symbol] = {"symbol": symbol, "ltp": ltp, "received_at": now(),
@@ -76,7 +77,7 @@ def on_close(msg):
 def on_connect():
     with lock:
         socket_status.update(connected=True, message="Socket connected; subscribing to indices", last_error=None)
-    socket.subscribe(symbols=SYMBOLS, data_type="SymbolUpdate")
+    socket.subscribe(symbols=list(active_symbols), data_type="SymbolUpdate")
     socket.keep_running()
 
 def start_socket(token):
@@ -472,8 +473,24 @@ def fyers_option_recommendation():
                 "spread_pct":round(spread_pct,2),"delta":round(delta,3),"iv":(item.get("greeks") or {}).get("iv"),
                 "volume":int(volume),"open_interest":int(oi),
                 "selection":"Nearest expiry; liquid strike nearest 0.50 absolute delta with spread <=3%."}
+        # Subscribe selected CE/PE contracts to the same FYERS data socket.
+        # Index-only subscription is not enough for a streaming option board.
+        new_symbols = [v.get("contract") for v in contracts.values() if v.get("ok") and v.get("contract")]
+        if new_symbols:
+            with lock:
+                to_add = [s for s in new_symbols if s not in active_symbols]
+                active_symbols.update(new_symbols)
+                ws = socket
+            if ws and to_add:
+                try:
+                    ws.subscribe(symbols=to_add, data_type="SymbolUpdate")
+                except Exception as sub_exc:
+                    app.logger.warning("FYERS option subscription failed: %s", str(sub_exc)[:200])
+        with lock:
+            live_quotes = {s: dict(ticks[s]) for s in new_symbols if s in ticks}
         return jsonify({"ok":True,"symbol":underlying,"expiry":expiry.get("date"),
-            "contracts":contracts,"warning":"Live option-chain snapshot for comparison only. Confirm strategy signal, premium, lot size and risk. No broker order is sent.",
+            "contracts":contracts,"live_quotes":live_quotes,"server_time":now(),
+            "warning":"Option-chain snapshot plus socket quotes when available. A quote is live only while its received_at age is under 20 seconds. No broker order is sent.",
             "orders_enabled":False})
     except Exception as exc:
         app.logger.exception("FYERS option-chain selection failed")
