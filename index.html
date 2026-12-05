@@ -328,9 +328,11 @@ function updateOptionLiveTicks(q){
   const state=el(p+'State');
   if(!tick){if(state&&!state.textContent.includes('STALE'))state.textContent='WAIT · option socket tick pending';return}
   const age=(Date.now()-new Date(tick.received_at).getTime())/1000;
-  if(age>20||!marketSessionOpen()){if(state)state.textContent=!marketSessionOpen()?'MARKET CLOSED · LAST QUOTE':'STALE DATA · '+Math.round(age)+'s old';return}
+  const use=el('use'+side);
+  if(age>20||!marketSessionOpen()){if(state)state.textContent=!marketSessionOpen()?'MARKET CLOSED · LAST QUOTE':'STALE DATA · '+Math.round(age)+'s old';if(use)use.disabled=true;return}
   const premium=el(p+'Premium');if(premium)premium.textContent='₹'+Number(tick.ltp).toFixed(2);
   if(state)state.textContent='LIVE SOCKET · '+Math.max(0,Math.round(age))+'s old · '+(state.textContent.includes('STRATEGY ALIGNED')?'STRATEGY ALIGNED':'WATCHLIST');
+  if(use)use.disabled=false;
  });
 }
 const optionChartCache={};
@@ -372,14 +374,14 @@ async function loadOptionRecommendation(sym,side){
   const signal=side||'WAIT';
   el('optionSignalBadge').textContent=signal;
   el('optionSignalBadge').style.borderColor=signal==='BUY CE'?'#00e69a':signal==='BUY PE'?'#ff426b':'#48709b';
-  el('optionBoardStatus').textContent=(d.symbol||sym)+' · Expiry '+(d.expiry||'not available')+' · FYERS option chain';
+  el('optionBoardStatus').textContent=(d.symbol||sym)+' · Expiry '+(d.expiry||'not available')+' · FYERS option chain · '+(d.market_open?'MARKET OPEN':'MARKET CLOSED · SNAPSHOT ONLY');
   ['CE','PE'].forEach(s=>{
    const x=d.contracts[s],p=s.toLowerCase();
    if(!x||!x.ok){clearSide(s);el(p+'State').textContent=x?.reason||'No liquid contract';return}
    el(p+'Contract').textContent=x.contract||'—';
    el(p+'Premium').textContent='₹'+Number(x.premium_ltp).toFixed(2);
    el(p+'ExpiryStrike').textContent='Expiry '+(x.expiry||d.expiry||'—')+' · Strike '+x.strike;
-   el(p+'Plan').textContent='Live Ask ₹'+Number(x.ask).toFixed(2)+' · Strike '+x.strike+' · SL/targets from 5m option candles loading…';
+   el(p+'Plan').textContent=(d.market_open?'Option-chain Ask ₹':'Last snapshot Ask ₹')+Number(x.ask).toFixed(2)+' · Strike '+x.strike+' · '+(d.market_open?'Waiting for fresh option socket tick':'Market closed; no entry');
    loadOptionPremiumChart(s,x.contract,x.ask);
    el(p+'BidAsk').textContent='₹'+x.bid+' / ₹'+x.ask;
    el(p+'Delta').textContent=x.delta;
@@ -388,9 +390,11 @@ async function loadOptionRecommendation(sym,side){
    el(p+'OI').textContent=Number(x.open_interest).toLocaleString('en-IN');
    el(p+'IV').textContent=x.iv==null?'—':Number(x.iv).toFixed(2);
    const aligned=signal==='BUY '+s;
-   el(p+'State').textContent=aligned?'STRATEGY ALIGNED · PAPER ONLY':'WATCHLIST · NOT CONFIRMED';
-   el('use'+s).disabled=false;
-   el('use'+s).onclick=()=>{el('demoSide').value=s;el('demoEntry').value=Number(x.premium_ltp).toFixed(2);el('demoStatus').textContent=s+' premium copied from FYERS snapshot. Verify latest quote before paper entry.';document.querySelector('#demoSide').scrollIntoView({behavior:'smooth',block:'center'})};
+   const tick=d.live_quotes?.[x.contract],age=tick?(Date.now()-new Date(tick.received_at).getTime())/1000:999;
+   const fresh=!!(d.market_open&&tick&&age>=0&&age<20);
+   el(p+'State').textContent=!d.market_open?'MARKET CLOSED · LAST QUOTE':fresh?(aligned?'LIVE SOCKET · STRATEGY ALIGNED':'LIVE SOCKET · WATCHLIST'):'WAIT · OPTION SOCKET TICK PENDING';
+   el('use'+s).disabled=true;
+   el('use'+s).onclick=()=>{const latest=quotes?.[x.contract];const seconds=latest?(Date.now()-new Date(latest.received_at).getTime())/1000:999;if(!marketSessionOpen()||!latest||seconds<0||seconds>=20){el(p+'State').textContent='WAIT · FRESH LIVE TICK REQUIRED';el('use'+s).disabled=true;return}el('demoSide').value=s;el('demoEntry').value=Number(latest.ltp).toFixed(2);el('demoStatus').textContent=s+' premium copied from fresh FYERS option socket tick. Paper only; verify spread and risk.';document.querySelector('#demoSide').scrollIntoView({behavior:'smooth',block:'center'})};
   });
   el('optionWarning').textContent=d.warning||'Snapshot only. No broker order sent.';
   // Keep legacy hidden values populated for backward-compatible status display.
