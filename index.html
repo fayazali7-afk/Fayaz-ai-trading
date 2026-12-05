@@ -326,7 +326,7 @@ async function loadAdvanced(){
 function updateOptionLiveTicks(q){
  ['CE','PE'].forEach(side=>{
   const p=side.toLowerCase(),contract=el(p+'Contract')?.textContent;
-  if(!contract||contract==='WAIT FOR DATA')return;
+  if(!contract||contract==='WAIT FOR DATA'||contract==='NO ELIGIBLE CONTRACT')return;
   const tick=q&&q[contract];
   const state=el(p+'State');
   if(!tick){if(state&&!state.textContent.includes('STALE'))state.textContent='WAIT · option socket tick pending';return}
@@ -379,7 +379,8 @@ async function loadOptionRecommendation(sym,side){
   const signal=side||'WAIT';
   el('optionSignalBadge').textContent=signal;
   el('optionSignalBadge').style.borderColor=signal==='BUY CE'?'#00e69a':signal==='BUY PE'?'#ff426b':'#48709b';
-  el('optionBoardStatus').textContent=(d.symbol||sym)+' · Expiry '+(d.expiry||'not available')+' · FYERS option chain · '+(d.market_open?'MARKET OPEN':'MARKET CLOSED · SNAPSHOT ONLY');
+  const diag=d.diagnostics||{};
+  el('optionBoardStatus').textContent=(d.symbol||sym)+' · Expiry '+(d.expiry||'not available')+' · '+(d.chain_rows??0)+' chain rows · CE '+(diag.CE?.rows??0)+' / PE '+(diag.PE?.rows??0)+' · '+(d.market_open?'MARKET OPEN':'MARKET CLOSED · SNAPSHOT ONLY');
   ['CE','PE'].forEach(s=>{
    const x=d.contracts[s],p=s.toLowerCase();
    if(!x||!x.ok){clearSide(s);const why=x?.reason||'No eligible contract';el(p+'State').textContent=why;el(p+'Plan').textContent=why;return}
