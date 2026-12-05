@@ -479,6 +479,23 @@ def fyers_option_recommendation():
         app.logger.exception("FYERS option-chain selection failed")
         return jsonify({"ok":False,"signal":"WAIT","reason":str(exc)[:250],"orders_enabled":False}),502
 
+
+@app.get("/api/fyers/option-candles")
+def fyers_option_candles():
+    if not access_token:
+        return jsonify({"ok":False,"error":"FYERS login required"}),401
+    symbol=request.args.get("symbol","").strip()
+    resolution=request.args.get("resolution","5")
+    # Only NSE option contracts returned by the option-chain endpoint are accepted.
+    if not (symbol.startswith("NSE:") and (symbol.endswith("CE") or symbol.endswith("PE"))) or resolution not in ("1","5","15"):
+        return jsonify({"ok":False,"error":"Valid NSE CE/PE contract and 1/5/15 minute interval required"}),400
+    try:
+        rows=completed(history(symbol,resolution,5*24*60),int(resolution))
+        return jsonify({"ok":True,"symbol":symbol,"resolution":resolution,"candles":rows[-120:],"source":"FYERS option contract historical candles","orders_enabled":False})
+    except Exception as exc:
+        app.logger.exception("FYERS option candles failed")
+        return jsonify({"ok":False,"error":str(exc)[:200]}),502
+
 @app.get("/api/fayaz-ai/status")
 def fayaz_ai_status():
     # Internal FAYAZ AI Core v1 is served by this app; this is deterministic analysis,
