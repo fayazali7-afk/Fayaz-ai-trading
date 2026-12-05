@@ -526,8 +526,10 @@ def fayaz_ai_train():
     global _last_ml_train
     if not access_token:
         return jsonify({"ok":False,"error":"FYERS login required before training","orders_enabled":False}),401
+    if not TRAIN_TOKEN:
+        return jsonify({"ok":False,"error":"Training is locked: configure a non-empty AI_ENDPOINT_TOKEN in Render Environment first.","orders_enabled":False}),503
     supplied=request.headers.get("X-FAYAZ-TRAIN-TOKEN","")
-    if TRAIN_TOKEN and not hmac.compare_digest(supplied,TRAIN_TOKEN):
+    if not hmac.compare_digest(supplied,TRAIN_TOKEN):
         return jsonify({"ok":False,"error":"Training authorization required. Enter the AI_ENDPOINT_TOKEN from your private Render settings.","orders_enabled":False}),403
     if time.time() - _last_ml_train < 300:
         return jsonify({"ok":False,"error":"Training rate limit: wait 5 minutes before retraining","orders_enabled":False}),429
