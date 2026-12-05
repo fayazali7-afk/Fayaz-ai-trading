@@ -592,7 +592,7 @@ def fayaz_ai_analyze():
         return jsonify({"ok": False, "name": "FAYAZ AI CORE", "signal": "WAIT",
                         "error": str(exc)[:250], "orders_enabled": False}), 502
 
-_last_ml_train = 0.0
+_last_ml_train = {}
 
 @app.get("/api/fayaz-ai/model")
 def fayaz_ai_model_status():
@@ -620,12 +620,12 @@ def fayaz_ai_train():
     supplied=request.headers.get("X-FAYAZ-TRAIN-TOKEN","")
     if not hmac.compare_digest(supplied,TRAIN_TOKEN):
         return jsonify({"ok":False,"error":"Training authorization required. Enter the AI_ENDPOINT_TOKEN from your private Render settings.","orders_enabled":False}),403
-    if time.time() - _last_ml_train < 300:
-        return jsonify({"ok":False,"error":"Training rate limit: wait 5 minutes before retraining","orders_enabled":False}),429
     symbol=request.args.get("symbol",SYMBOLS[0])
     if symbol not in SYMBOLS:
         return jsonify({"ok":False,"error":"Unsupported symbol","orders_enabled":False}),400
-    _last_ml_train=time.time()
+    if time.time() - _last_ml_train.get(symbol,0) < 300:
+        return jsonify({"ok":False,"error":"This index model was trained recently. Wait 5 minutes before retraining it.","orders_enabled":False}),429
+    _last_ml_train[symbol]=time.time()
     try:
         rows=completed(history(symbol,"5",30*24*60),5)
         metrics=fayaz_ml.train(rows,symbol=symbol)
