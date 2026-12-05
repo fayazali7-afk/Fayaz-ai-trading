@@ -119,6 +119,29 @@ def history(symbol, resolution, minutes_back):
             history_cache.pop(oldest, None)
         return candles
 
+def history_range(symbol, resolution, days_back):
+    """Fetch intraday history in bounded 60-day windows to avoid provider range limits."""
+    if resolution not in ("1", "5", "15"):
+        raise ValueError("Chunked history supports intraday resolutions only")
+    client = fyers_client()
+    end = int(time.time()) - int(resolution) * 60
+    start = end - int(days_back) * 86400
+    chunk_seconds = 60 * 86400
+    all_rows = []
+    cursor = start
+    while cursor < end:
+        chunk_end = min(cursor + chunk_seconds, end)
+        payload = {"symbol": symbol, "resolution": str(resolution), "date_format": "0",
+                   "range_from": str(cursor), "range_to": str(chunk_end), "cont_flag": "1"}
+        result = client.history(data=payload)
+        if not isinstance(result, dict) or result.get("s") != "ok":
+            raise RuntimeError((result or {}).get("message", "FYERS historical chunk request failed"))
+        all_rows.extend(result.get("candles", []))
+        cursor = chunk_end
+    # Deduplicate overlapping boundary candles and preserve chronological order.
+    by_time = {int(row[0]): row for row in all_rows if isinstance(row, (list, tuple)) and len(row) >= 6}
+    return [by_time[k] for k in sorted(by_time)]
+
 def ema(values, period=20):
     if len(values) < period:
         return None
@@ -603,7 +626,7 @@ def fayaz_ai_model_status():
     if not model:
         return jsonify({"ok":True,"trained":False,"model_type":"multinomial_logistic_regression",
             "reason":"Train the model using authenticated FYERS historical candles.",
-            "symbol":symbol,"storage":"ephemeral unless Render persistent disk is configured","orders_enabled":False})
+            "symbol":symbol,"storage":"persistent when FAYAZ_MODEL_DIR points to a mounted Render disk; otherwise ephemeral","orders_enabled":False})
     return jsonify({"ok":True,"trained":True,"symbol":symbol,"version":model.get("version"),
         "created_at":model.get("created_at"),"train_samples":model.get("train_samples"),
         "test_samples":model.get("test_samples"),"test_accuracy":model.get("test_accuracy"),
@@ -627,8 +650,11 @@ def fayaz_ai_train():
         return jsonify({"ok":False,"error":"This index model was trained recently. Wait 5 minutes before retraining it.","orders_enabled":False}),429
     _last_ml_train[symbol]=time.time()
     try:
-        rows=completed(history(symbol,"5",30*24*60),5)
-        metrics=fayaz_ml.train(rows,symbol=symbol)
+        # Six months of 5-minute candles, fetched in 60-day provider-safe chunks.
+        rows=completed(history_range(symbol,"5",180),5)
+        metrics=fayaz_ml.train(rows,symbol=symbol,epochs=100)
+        metrics["history_days_requested"]=180
+        metrics["historical_candles"]=len(rows)
         return jsonify({"ok":True,"trained":True,"symbol":symbol,"model_type":"multinomial_logistic_regression",
             "metrics":metrics,"validation":"chronological holdout; not a live-profit guarantee",
             "storage":"ephemeral unless Render persistent disk is configured","orders_enabled":False})
