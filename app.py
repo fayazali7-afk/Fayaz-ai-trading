@@ -1,254 +1,140 @@
-import os
-from datetime import datetime, timedelta
-
+import os, secrets, threading
+from datetime import datetime, timezone
+from urllib.parse import urlencode
 from flask import Flask, jsonify, redirect, request, send_from_directory
-from kiteconnect import KiteConnect
-from openai import OpenAI
+from fyers_apiv3 import fyersModel
+from fyers_apiv3.FyersWebsocket import data_ws
+
 app = Flask(__name__)
-
-API_KEY = os.environ.get("KITE_API_KEY")
-API_SECRET = os.environ.get("KITE_API_SECRET")
-
-kite = None
+APP_ID = os.getenv("FYERS_APP_ID", "").strip()
+APP_SECRET = os.getenv("FYERS_APP_SECRET", "").strip()
+REDIRECT_URI = os.getenv("FYERS_REDIRECT_URI", "").strip()
+API_HOST = os.getenv("FYERS_API_HOST", "https://api-t1.fyers.in").rstrip("/")
+SYMBOLS = ["NSE:NIFTY50-INDEX", "NSE:NIFTYBANK-INDEX"]
+lock = threading.RLock()
+oauth_state = None
 access_token = None
-login_message = "Login required"
+socket = None
+ticks = {}
+socket_status = {"connected": False, "message": "FYERS login required", "last_error": None}
 
+def now():
+    return datetime.now(timezone.utc).isoformat()
 
-def get_kite():
-    if not API_KEY:
-        raise RuntimeError("KITE_API_KEY is not configured")
+def on_message(msg):
+    if not isinstance(msg, dict) or msg.get("type") not in ("if", "sf"):
+        return
+    symbol = msg.get("symbol")
+    try:
+        ltp = float(msg.get("ltp"))
+    except (TypeError, ValueError):
+        return
+    if symbol not in SYMBOLS or ltp <= 0:
+        return
+    with lock:
+        ticks[symbol] = {"symbol": symbol, "ltp": ltp, "received_at": now(), "source": "FYERS Data Socket"}
 
-    client = KiteConnect(api_key=API_KEY)
+def on_error(msg):
+    with lock:
+        socket_status.update(connected=False, message="FYERS socket error", last_error=str(msg)[:400])
 
-    if access_token:
-        client.set_access_token(access_token)
+def on_close(msg):
+    with lock:
+        socket_status.update(connected=False, message="FYERS socket disconnected")
 
-    return client
+def on_connect():
+    with lock:
+        socket_status.update(connected=True, message="Connected; subscribing to indices", last_error=None)
+    socket.subscribe(symbols=SYMBOLS, data_type="SymbolUpdate")
+    socket.keep_running()
 
+def start_socket(token):
+    global socket
+    if socket:
+        try:
+            socket.close_connection()
+        except Exception:
+            pass
+    socket = data_ws.FyersDataSocket(
+        access_token=f"{APP_ID}:{token}", log_path="", litemode=False,
+        write_to_file=False, reconnect=True, reconnect_retry=10,
+        on_connect=on_connect, on_close=on_close,
+        on_error=on_error, on_message=on_message
+    )
+    threading.Thread(target=socket.connect, daemon=True).start()
 
-@app.route("/")
+@app.get("/")
 def home():
     return send_from_directory(".", "index.html")
 
-
-@app.route("/health")
+@app.get("/health")
 def health():
-    return jsonify({"status": "ok"})
+    return jsonify({"ok": True, "service": "FAYAZ PRO FYERS", "time": now()})
 
+@app.get("/fyers/login")
+def fyers_login():
+    global oauth_state
+    if not (APP_ID and APP_SECRET and REDIRECT_URI):
+        return jsonify({"ok": False, "error": "FYERS environment variables missing"}), 503
+    oauth_state = secrets.token_urlsafe(24)
+    params = {"client_id": APP_ID, "redirect_uri": REDIRECT_URI, "response_type": "code", "state": oauth_state}
+    return redirect(f"{API_HOST}/api/v3/generate-authcode?{urlencode(params)}")
 
-@app.route("/login")
-def login():
-    if not API_KEY or not API_SECRET:
-        return jsonify({
-            "error": "Kite API credentials are not configured"
-        }), 500
-
-    client = get_kite()
-    return redirect(client.login_url())
-
-
-@app.route("/callback")
-def callback():
-    global kite, access_token, login_message
-
-    request_token = request.args.get("request_token")
-
-    if not request_token:
-        return jsonify({
-            "error": "Missing request_token. Start from /login."
-        }), 400
-
+@app.get("/fyers/callback")
+def fyers_callback():
+    global access_token, oauth_state
+    code = request.args.get("auth_code", "")
+    state = request.args.get("state", "")
+    if not code or not oauth_state or not secrets.compare_digest(state, oauth_state):
+        return jsonify({"ok": False, "error": "Missing auth_code or OAuth state mismatch. Start again at /fyers/login."}), 400
     try:
-        client = get_kite()
-        session = client.generate_session(
-            request_token,
-            api_secret=API_SECRET
+        session = fyersModel.SessionModel(
+            client_id=APP_ID, secret_key=APP_SECRET,
+            redirect_uri=REDIRECT_URI, response_type="code",
+            grant_type="authorization_code"
         )
+        session.set_token(code)
+        result = session.generate_token()
+        if not isinstance(result, dict) or result.get("s") != "ok" or not result.get("access_token"):
+            app.logger.error("FYERS token exchange rejected: %s", (result or {}).get("message", "unknown"))
+            return jsonify({"ok": False, "error": "FYERS token exchange failed. Check app settings and Render logs."}), 401
+        access_token = result["access_token"]
+        oauth_state = None
+        with lock:
+            socket_status.update(connected=False, message="Token received; starting live data socket", last_error=None)
+        start_socket(access_token)
+        return redirect("/?fyers=login_success")
+    except Exception:
+        app.logger.exception("FYERS authentication failed")
+        return jsonify({"ok": False, "error": "FYERS login failed. Check Render logs; do not share your App Secret."}), 401
 
-        access_token = session["access_token"]
-        client.set_access_token(access_token)
-        kite = client
-        login_message = "Login successful"
-
+@app.get("/api/fyers/status")
+def fyers_status():
+    with lock:
+        last = max((x["received_at"] for x in ticks.values()), default=None)
+        fresh = False
+        if last:
+            try:
+                fresh = (datetime.now(timezone.utc) - datetime.fromisoformat(last)).total_seconds() < 20
+            except Exception:
+                pass
         return jsonify({
-            "status": "Login successful",
-            "market_data": "Ready to test",
-            "next_step": "/api/quote",
-            "orders_enabled": False
+            "provider": "FYERS", "configured": bool(APP_ID and APP_SECRET and REDIRECT_URI),
+            "authenticated": bool(access_token), "connected": socket_status["connected"],
+            "live": fresh, "message": socket_status["message"],
+            "last_tick_at": last, "last_error": socket_status["last_error"],
+            "symbols": SYMBOLS, "orders_enabled": False
         })
 
-    except Exception:
-        access_token = None
-        kite = None
-        login_message = "Login failed"
+@app.get("/api/fyers/quotes")
+def fyers_quotes():
+    with lock:
+        return jsonify({"quotes": dict(ticks), "status": dict(socket_status),
+                        "server_time": now(), "orders_enabled": False})
 
-        return jsonify({
-            "error": "Login failed. Check API settings and try /login again."
-        }), 400
-
-
-@app.route("/api/status")
+@app.get("/api/status")
 def api_status():
-    return jsonify({
-        "api_key_configured": bool(API_KEY),
-        "access_token_available": bool(access_token),
-        "login_status": login_message,
-        "orders_enabled": False
-    })
+    return fyers_status()
 
-
-@app.route("/api/quote")
-def quote():
-    if not access_token:
-        return jsonify({
-            "error": "Login first at /login"
-        }), 401
-
-    try:
-        data = get_kite().ltp(["NSE:NIFTY 50"])
-
-        return jsonify({
-            "symbol": "NIFTY 50",
-            "data": data["NSE:NIFTY 50"],
-            "orders_enabled": False
-        })
-
-    except Exception:
-        return jsonify({
-            "error": "Could not fetch quote. Check Kite session and API plan."
-        }), 502
-
-
-@app.route("/api/candles")
-def candles():
-    if not access_token:
-        return jsonify({
-            "error": "Login first at /login"
-        }), 401
-
-    interval = request.args.get("interval", "5minute")
-
-    if interval not in ("5minute", "15minute"):
-        return jsonify({
-            "error": "Use interval=5minute or interval=15minute"
-        }), 400
-
-    try:
-        end = datetime.now()
-        start = end - timedelta(days=5)
-
-        data = get_kite().historical_data(
-            instrument_token=256265,
-            from_date=start,
-            to_date=end,
-            interval=interval
-        )
-
-        return jsonify({
-            "symbol": "NIFTY 50",
-            "interval": interval,
-            "count": len(data),
-            "candles": data,
-            "orders_enabled": False
-        })
-
-    except Exception:
-        return jsonify({
-            "error": "Could not fetch candles. Check Kite session and API plan."
-        }), 502
-
-# FAYAZ PRO AI ANALYSIS
-_ai_last_request = {}
-
-@app.route("/api/ai/signal", methods=["POST"])
-def ai_signal():
-    import time
-
-    # Protect the paid AI endpoint
-    required_token = os.environ.get("AI_ENDPOINT_TOKEN")
-    supplied_token = request.headers.get("X-AI-TOKEN", "")
-
-    if not required_token or supplied_token != required_token:
-        return jsonify({"error": "Unauthorized"}), 401
-
-    # Basic rate limit: one request per IP every 60 seconds
-    ip = request.remote_addr or "unknown"
-    now = time.time()
-
-    if now - _ai_last_request.get(ip, 0) < 60:
-        return jsonify({
-            "error": "Please wait 60 seconds before retrying."
-        }), 429
-
-    _ai_last_request[ip] = now
-
-    if not os.environ.get("OPENAI_API_KEY"):
-        return jsonify({
-            "error": "OpenAI API key is not configured."
-        }), 500
-
-    try:
-        end = datetime.now()
-        start = end - timedelta(days=5)
-
-        candles_5m = get_kite().historical_data(
-            instrument_token=256265,
-            from_date=start,
-            to_date=end,
-            interval="5minute"
-        )
-
-        candles_15m = get_kite().historical_data(
-            instrument_token=256265,
-            from_date=start,
-            to_date=end,
-            interval="15minute"
-        )
-
-        if len(candles_5m) < 20 or len(candles_15m) < 20:
-            return jsonify({
-                "error": "Not enough market candles. Check Kite login."
-            }), 503
-
-        market_data = {
-            "symbol": "NIFTY 50",
-            "recent_5m_candles": candles_5m[-30:],
-            "recent_15m_candles": candles_15m[-20:]
-        }
-
-        client = OpenAI(
-            api_key=os.environ["OPENAI_API_KEY"]
-        )
-
-        response = client.responses.create(
-            model="gpt-5-mini",
-            input=(
-                "Analyze this NIFTY 50 OHLCV data. "
-                "Return a cautious intraday assessment with "
-                "signal BUY CE, BUY PE, WAIT, or NO TRADE. "
-                "Assess EMA20 trend and breakout evidence where "
-                "possible. Do not invent missing CPR levels. "
-                "If evidence is insufficient, choose WAIT or NO TRADE. "
-                "Explain entry conditions, invalidation, and risks. "
-                "This is analysis only, not an order. "
-                "Data: " + str(market_data)
-            )
-        )
-
-        return jsonify({
-            "symbol": "NIFTY 50",
-            "analysis": response.output_text,
-            "orders_enabled": False
-        })
-
-    except Exception:
-        app.logger.exception("FAYAZ PRO AI analysis failed")
-        return jsonify({
-            "error": "Analysis failed. Check Render logs and Kite login."
-        }), 502
-        
 if __name__ == "__main__":
-    app.run(
-        host="0.0.0.0",
-        port=int(os.environ.get("PORT", 5000))
-    )
+    app.run(host="0.0.0.0", port=int(os.getenv("PORT", "5000")))
