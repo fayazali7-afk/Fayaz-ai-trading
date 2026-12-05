@@ -18,6 +18,9 @@ access_token = None
 socket = None
 ticks = {}
 socket_status = {"connected": False, "message": "FYERS login required", "last_error": None}
+history_cache = {}
+history_cache_lock = threading.Lock()
+
 
 def now():
     return datetime.now(timezone.utc).isoformat()
@@ -92,15 +95,28 @@ def start_socket(token):
     threading.Thread(target=socket.connect, daemon=True).start()
 
 def history(symbol, resolution, minutes_back):
+    key = (symbol, str(resolution), int(minutes_back))
+    ttl = 900 if str(resolution) == "D" else (90 if str(resolution) == "15" else 60)
+    current = time.time()
+    with history_cache_lock:
+        cached = history_cache.get(key)
+        if cached and current - cached["at"] < ttl:
+            return cached["candles"]
     client = fyers_client()
-    end = int(time.time()) - (int(resolution) * 60 if str(resolution).isdigit() else 86400)
+    end = int(current) - (int(resolution) * 60 if str(resolution).isdigit() else 86400)
     start = end - minutes_back * 60
     payload = {"symbol": symbol, "resolution": str(resolution), "date_format": "0",
                "range_from": str(start), "range_to": str(end), "cont_flag": "1"}
     result = client.history(data=payload)
     if not isinstance(result, dict) or result.get("s") != "ok":
         raise RuntimeError((result or {}).get("message", "FYERS history request failed"))
-    return result.get("candles", [])
+    candles = result.get("candles", [])
+    with history_cache_lock:
+        history_cache[key] = {"at": current, "candles": candles}
+        if len(history_cache) > 24:
+            oldest = min(history_cache, key=lambda k: history_cache[k]["at"])
+            history_cache.pop(oldest, None)
+    return candles
 
 def ema(values, period=20):
     if len(values) < period:
