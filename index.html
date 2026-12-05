@@ -231,12 +231,12 @@ async function loadAdvanced(){
  const sym=el('marketSelect').value;
  try{
   const [r,ai]=await Promise.all([
-   fetch('/api/fyers/advanced-strategy?symbol='+encodeURIComponent(sym),{cache:'no-store'}),
+   fetch('/api/fayaz-ai/analyze?symbol='+encodeURIComponent(sym),{cache:'no-store'}),
    fetch('/api/fayaz-ai/status',{cache:'no-store'})
   ]);
   const d=await r.json(),a=await ai.json();
-  el('fayazAiState').textContent=a.connected?'CONNECTED':'RULE ENGINE';
-  el('fayazAiText').textContent=a.message||'';
+  el('fayazAiState').textContent=a.ready?'CORE ONLINE':'OFFLINE';
+  el('fayazAiText').textContent=a.message||'FAYAZ AI Core status unavailable';
   if(!d.ok){el('advSignal').textContent=d.signal||'WAIT';el('advReason').textContent=d.reason||d.error||'FYERS login required';return}
   el('advSignal').textContent=d.signal||'WAIT';
   el('advScore').textContent=(d.score??0)+' / 100';
