@@ -349,6 +349,32 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid #8e
  .optioncards{grid-template-columns:1fr!important}
 }
 
+
+/* Final typography lock: use Android-native sans serif; remove decorative display styling */
+html body,html body *{
+ font-family:Roboto,Arial,sans-serif!important;
+ font-style:normal!important;
+ font-variant:normal!important;
+ letter-spacing:0!important;
+ text-shadow:none!important;
+ -webkit-text-stroke:0!important;
+}
+html body h1,html body .eyebrow,html body .sub,html body .herohead,
+html body .stamp,html body .sectitle,html body .compact-module>summary,
+html body .signal small,html body .signal strong,html body .signal em,
+html body .metric small,html body .metric strong,html body .gold,
+html body .marketrow,html body .change,html body .status,
+html body .tradebtn,html body .footer,html body .disclaimer{
+ font-family:Roboto,Arial,sans-serif!important;
+ font-style:normal!important;
+ text-shadow:none!important;
+}
+html body h1{color:#f2f6fc!important;font-weight:700!important}
+html body .eyebrow,html body .herohead,html body .sectitle,
+html body .compact-module>summary{color:#a9c6f4!important;font-weight:600!important}
+html body .gold{color:#c8d7e9!important}
+html body .price{color:#f5f8fd!important;font-weight:750!important}
+
 </style>
 </head>
 <body>
