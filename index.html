@@ -230,6 +230,125 @@ h1{color:#edf3fb!important;font-size:17px!important;font-weight:750!important;le
  .chartbox{height:190px!important}
 }
 
+
+/* FAYAZ PRO FRONT PAGE — clean institutional terminal, hard override of legacy theme */
+:root{
+ --bg:#080d16;--panel:#101a29;--panel2:#142238;--line:#2a3b52;
+ --cyan:#9bbcff;--blue:#5688ff;--green:#20c997;--red:#ff647c;
+ --gold:#c7d5e8;--muted:#91a1b7;--white:#edf3fb;
+ color-scheme:dark;
+}
+html,body{background:#080d16!important;color:#e8eef7!important}
+body,body *{
+ font-family:Inter,Roboto,"Segoe UI",Arial,"Noto Sans Tamil",sans-serif!important;
+ letter-spacing:normal!important;
+ text-shadow:none!important;
+}
+body *{color:#dce6f3}
+.topbar{
+ position:sticky!important;top:0!important;z-index:50!important;
+ padding:9px 0!important;background:rgba(7,12,21,.97)!important;
+ border-bottom:1px solid #27384f!important;box-shadow:0 8px 28px #0006!important;
+ backdrop-filter:blur(16px)!important
+}
+.head{min-height:54px!important;gap:10px!important}
+.brand{gap:11px!important}
+.logo{width:40px!important;height:40px!important;border-radius:12px!important;
+ background:linear-gradient(145deg,#a8c8ff,#477dff)!important;color:#071326!important;
+ box-shadow:0 5px 18px #477dff33!important}
+.eyebrow{color:#9bbcff!important;font-size:9px!important;font-weight:700!important}
+h1{color:#f2f6fc!important;font-size:17px!important;font-weight:750!important;margin:3px 0!important}
+.sub{color:#91a1b7!important;font-size:10px!important}
+.status{background:#172337!important;border:1px solid #435674!important;color:#c9d7e9!important;border-radius:8px!important}
+.status.live{background:#0d2b27!important;border-color:#208d75!important;color:#50d8b1!important}
+.wrap{max-width:1320px!important;padding-left:clamp(11px,2vw,24px)!important;padding-right:clamp(11px,2vw,24px)!important}
+.hero{
+ margin:12px 0 14px!important;padding:clamp(13px,2vw,22px)!important;
+ border:1px solid #2b4260!important;border-radius:16px!important;
+ background:linear-gradient(135deg,#14243a 0%,#0e1929 56%,#101b2b 100%)!important;
+ box-shadow:0 14px 34px #0005!important
+}
+.herohead{color:#a9c6f4!important;font-size:11px!important;font-weight:700!important}
+.stamp,.note,.change{color:#93a4ba!important}
+.marketrow{margin:14px 0!important;align-items:center!important}
+.marketrow select,.field input,.field select,#fayazStrategyLab select,#fayazStrategyLab input{
+ background:#0b1523!important;color:#edf3fb!important;border:1px solid #354963!important;border-radius:9px!important
+}
+.price{color:#f5f8fd!important;font-size:clamp(31px,6vw,46px)!important;font-weight:800!important;letter-spacing:-.04em!important}
+.price small{color:#8fa2bb!important}
+.change{font-size:11px!important}
+.chartbox{
+ height:clamp(205px,34vw,330px)!important;border:1px solid #2b3d55!important;
+ border-radius:12px!important;background:#091321!important
+}
+.analysis{gap:9px!important;margin-top:10px!important}
+.signal,.panel{
+ background:linear-gradient(150deg,#142238,#101a29)!important;
+ border:1px solid #2a3d56!important;border-radius:12px!important;box-shadow:0 6px 18px #0003!important
+}
+.signal{padding:12px!important}
+.signal small,.metric small,.risk small,.stratitem small{color:#9cacc1!important;font-size:9px!important;font-weight:650!important}
+.signal strong{color:#eef4fb!important;font-size:14px!important;font-weight:750!important}
+.signal em{color:#91a1b7!important}
+.section{margin-top:14px!important}
+.sectitle{color:#a9c6f4!important;font-size:11px!important;font-weight:750!important;margin-bottom:9px!important}
+.panel{padding:clamp(12px,1.5vw,18px)!important}
+.metric,.risk,.stratitem{
+ background:#0c1624!important;border:1px solid #2b3c53!important;border-radius:10px!important
+}
+.metric strong,.risk b,.stratitem b{color:#f0f5fb!important;font-weight:750!important}
+.green,.ce .optionprice,.ce .optiontop>b{color:#20c997!important}
+.red,.pe .optionprice,.pe .optiontop>b{color:#ff647c!important}
+.gold{color:#c8d7e9!important}
+.tradebtn{background:linear-gradient(135deg,#159b78,#20c997)!important;border:1px solid #32d5a5!important;color:#041b16!important;border-radius:9px!important;box-shadow:0 5px 16px #20c99720!important}
+.tradebtn.sell{background:linear-gradient(135deg,#c33f5b,#ff647c)!important;border-color:#ff8295!important;color:#fff!important}
+.btn{background:#172842!important;border:1px solid #38577f!important;color:#e2edfc!important;border-radius:8px!important}
+.btn.primary{background:linear-gradient(110deg,#477dff,#6698ff)!important;color:#071326!important}
+.compact-module{
+ margin:8px 0!important;background:#101a29!important;border:1px solid #2b3d55!important;
+ border-radius:11px!important;box-shadow:0 6px 16px #0003!important
+}
+.compact-module>summary{
+ min-height:54px!important;padding:11px 14px!important;color:#b7cdf0!important;
+ font-size:11px!important;font-weight:700!important
+}
+.compact-module>summary:after{color:#8fb3f5!important}
+.compact-module[open]>summary{background:#17263c!important;border-bottom-color:#2b3d55!important}
+.compact-module>.section{padding:0 12px 12px!important}
+.optioncard{background:linear-gradient(150deg,#14243a,#0c1725)!important;border-color:#344a67!important}
+.optionstats>div,.optionrisk{background:#0b1523!important;border-color:#2b3e57!important}
+.optionbadge{background:#142238!important;border-color:#405879!important;color:#d4e3f8!important}
+.optionrisk b{color:#a9c6f4!important}
+.history th{color:#a9c6f4!important}
+.history th,.history td{border-bottom-color:#26364d!important}
+.disclaimer{background:#211d16!important;border:1px solid #665536!important;color:#e4d1a9!important}
+.disclaimer *{color:#e4d1a9!important}
+.footer{color:#71839b!important}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid #8eb6ff!important;outline-offset:3px!important}
+@media(max-width:600px){
+ .topbar{padding:7px 0!important}
+ .head{min-height:48px!important}
+ .logo{width:36px!important;height:36px!important}
+ h1{font-size:15px!important}
+ .hero{margin-top:10px!important;border-radius:13px!important;padding:12px!important}
+ .chartbox{height:205px!important}
+ .analysis{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important}
+ .signal{padding:9px 8px!important}
+ .signal small{font-size:8px!important}
+ .signal strong{font-size:12px!important}
+ .signal em{font-size:8px!important}
+ .console{gap:6px!important}
+ .metric{padding:9px 7px!important}
+ .metric strong{font-size:15px!important}
+ .compact-module>summary{min-height:52px!important;padding:9px 11px!important;font-size:10px!important}
+ .tradebtn{min-height:52px!important;font-size:13px!important}
+}
+@media(max-width:380px){
+ .analysis{grid-template-columns:1fr!important}
+ .console{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .optioncards{grid-template-columns:1fr!important}
+}
+
 </style>
 </head>
 <body>
