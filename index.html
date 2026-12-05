@@ -42,6 +42,11 @@ body{background:radial-gradient(ellipse at 50% -10%,#303030 0,transparent 42%),l
 .metric strong,.risk b,.stratitem b{font-variant-numeric:tabular-nums}
 @media(hover:hover){.btn:hover,.tradebtn:hover{filter:brightness(1.12);transform:translateY(-1px)}}
 
+
+/* Historical CSV, technical analysis and paper demo controls */
+.filehint{color:#39C95A}.indicator-line{font-size:10px;color:#b6b6b6}
+#loadCsv,#loadBrokerCandles,#demoBuy,#demoExitBtn{cursor:pointer}
+#csvFile{padding:8px}
 </style>
 </head>
 <body>
@@ -57,6 +62,38 @@ body{background:radial-gradient(ellipse at 50% -10%,#303030 0,transparent 42%),l
 <div class="signal"><small>◎ ENTRY SIGNAL</small><strong id="signalValue">WAIT</strong><em id="signalText">CPR + EMA20 validation pending</em></div>
 </div>
 </section>
+<section class="section"><h2 class="sectitle">▦ HISTORICAL DATA & CANDLE CONTROLS</h2><div class="panel">
+<div class="journalform">
+<div class="field"><label>INDEX</label><select id="dataSymbol"><option value="NSE:NIFTY50-INDEX">NIFTY 50</option><option value="NSE:NIFTYBANK-INDEX">BANK NIFTY</option></select></div>
+<div class="field"><label>CANDLE INTERVAL</label><select id="candleInterval"><option value="1">1 minute</option><option value="5" selected>5 minute</option><option value="15">15 minute</option></select></div>
+<div class="field" style="grid-column:1/-1"><label>CSV CANDLE FILE (datetime, open, high, low, close, volume)</label><input id="csvFile" type="file" accept=".csv,text/csv"></div>
+</div>
+<div class="connect"><button class="btn primary" id="loadCsv">LOAD CSV</button><button class="btn" id="loadBrokerCandles">LOAD FYERS DATA</button></div>
+<p class="note" id="csvStatus">CSV format: datetime, open, high, low, close, volume. 5-minute CSV can be aggregated into 15-minute candles. 1-minute requires genuine 1-minute source data.</p>
+<div class="riskgrid" style="margin-top:12px">
+<div class="risk"><small>EMA 9</small><b id="ema9Value">—</b></div><div class="risk"><small>EMA 20</small><b id="ema20Value">—</b></div><div class="risk"><small>SUPERTREND</small><b id="supertrendValue">—</b></div>
+</div>
+</div></section>
+<section class="section"><h2 class="sectitle">◈ AI TECHNICAL ANALYSIS</h2><div class="panel">
+<div class="analysis">
+<div class="signal"><small>RSI (14)</small><strong id="rsiValue">—</strong><em id="rsiText">Waiting for candles</em></div>
+<div class="signal"><small>MACD</small><strong id="macdValue">—</strong><em id="macdText">Trend momentum</em></div>
+<div class="signal"><small>ADX (14)</small><strong id="adxValue">—</strong><em id="adxText">Trend strength</em></div>
+</div>
+<div class="stratitem" style="margin-top:10px"><small>RULE-BASED SETUP (NOT GUARANTEED)</small><b id="aiSetup" style="font-size:19px">WAIT</b><p class="note" id="aiReason">Load sufficient historical candles for technical analysis.</p></div>
+<p class="note">Technical indicators are calculated from loaded candles. This is rule-based analysis, not a guaranteed prediction or personalized financial advice.</p>
+</div></section>
+<section class="section"><h2 class="sectitle">▣ PAPER DEMO TRADING</h2><div class="panel">
+<div class="journalform">
+<div class="field"><label>OPTION SIDE</label><select id="demoSide"><option value="CE">CE (Bullish idea)</option><option value="PE">PE (Bearish idea)</option></select></div>
+<div class="field"><label>ENTRY PREMIUM (₹)</label><input id="demoEntry" type="number" min="0.05" step="0.05" placeholder="e.g. 100"></div>
+<div class="field"><label>EXIT PREMIUM (₹)</label><input id="demoExit" type="number" min="0" step="0.05" placeholder="Fill when exiting"></div>
+<div class="field"><label>QUANTITY (UNITS)</label><input id="demoQty" type="number" min="1" step="1" value="1"></div>
+</div>
+<div class="connect"><button class="tradebtn" id="demoBuy">PAPER BUY</button><button class="tradebtn sell" id="demoExitBtn">EXIT TRADE</button></div>
+<p class="note" id="demoStatus">Paper only. No broker order is placed. Enter actual premium and quantity; charges are excluded from this quick demo P&amp;L.</p>
+<div class="riskgrid" style="margin-top:10px"><div class="risk"><small>OPEN DEMO POSITION</small><b id="demoPosition">NONE</b></div><div class="risk"><small>DEMO ENTRY VALUE</small><b id="demoValue">₹0.00</b></div><div class="risk"><small>LAST DEMO P&amp;L</small><b id="demoPnl">₹0.00</b></div></div>
+</div></section>
 <section class="section"><h2 class="sectitle">▣ TRADING CONSOLE</h2><div class="panel">
 <div class="console">
 <div class="metric"><small>ACCOUNT CAPITAL</small><strong>₹10,000</strong><div class="tiny">Configured capital</div></div>
@@ -107,6 +144,49 @@ function paper(type){let sym=el('marketSelect').value.includes('BANK')?'BANKNIFT
 el('paperBuy').onclick=()=>paper('CE');el('paperSell').onclick=()=>paper('PE');
 el('journalForm').addEventListener('submit',e=>{e.preventDefault();let entry=Number(el('jEntry').value),exit=Number(el('jExit').value),qty=Number(el('jQty').value),charges=Number(el('jCharges').value||0);if(qty<=0||entry<0||exit<0||charges<0)return;let t={date:el('jDate').value,symbol:el('jSymbol').value,type:el('jType').value,qty,pnl:(exit-entry)*qty-charges,entry,exit,notes:el('jNotes').value};journal.push(t);localStorage.setItem('fayaz_pro_ai_journal_v1',JSON.stringify(journal));renderJournal();e.target.reset();el('jDate').value=new Date().toISOString().slice(0,10);el('jCharges').value='0'});
 el('exportCsv').onclick=()=>{if(!journal.length){alert('No journal trades to export');return}let rows=[['date','symbol','type','qty','entry','exit','pnl','notes'],...journal.map(t=>[t.date,t.symbol,t.type,t.qty,t.entry||0,t.exit||0,t.pnl,t.notes||''])],csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n'),a=document.createElement('a'),u=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.href=u;a.download='FAYAZ_PRO_Journal.csv';a.click();URL.revokeObjectURL(u)};
+
+/* Advanced chart / CSV / indicator module */
+let csvLoaded=false, demoOpen=null, demoLastPnl=0;
+function parseCSV(text){
+ const lines=text.replace(/^\\uFEFF/,'').split(/\\r?\\n/).filter(x=>x.trim());
+ if(lines.length<3) throw new Error('CSV-ல் குறைந்தது 2 candle rows தேவை');
+ const split=line=>{let out=[],v='',q=false;for(let i=0;i<line.length;i++){let ch=line[i];if(ch==='"'){if(q&&line[i+1]==='"'){v+='"';i++}else q=!q}else if(ch===','&&!q){out.push(v.trim());v=''}else v+=ch}out.push(v.trim());return out};
+ const first=split(lines[0]).map(x=>x.toLowerCase());
+ const hasHeader=first.some(x=>/date|time|open|high|low|close/.test(x));
+ const ix=hasHeader?{dt:first.findIndex(x=>/date|time|timestamp/.test(x)),o:first.findIndex(x=>x==='open'||x==='o'),h:first.findIndex(x=>x==='high'||x==='h'),l:first.findIndex(x=>x==='low'||x==='l'),c:first.findIndex(x=>x==='close'||x==='c'),v:first.findIndex(x=>x==='volume'||x==='vol'||x==='v')}:{dt:0,o:1,h:2,l:3,c:4,v:5};
+ const rows=lines.slice(hasHeader?1:0).map(line=>{let a=split(line),dt=a[ix.dt],ts=Number(dt);if(!Number.isFinite(ts)){let parsed=Date.parse(dt);ts=Number.isFinite(parsed)?Math.floor(parsed/1000):NaN}else if(ts>1e12)ts=Math.floor(ts/1000);return [ts,Number(a[ix.o]),Number(a[ix.h]),Number(a[ix.l]),Number(a[ix.c]),Number(a[ix.v]||0)]}).filter(r=>r.every((v,i)=>i===5||Number.isFinite(v))&&r[2]>=r[3]&&r[4]>0).sort((a,b)=>a[0]-b[0]);
+ if(!rows.length)throw new Error('CSV columns/date format சரிபார்க்கவும். Expected datetime,open,high,low,close,volume');
+ return rows;
+}
+function aggregateCandles(rows,mins){if(mins===1)return rows;let out=[],bucket=null;for(const r of rows){let key=Math.floor(r[0]/(mins*60));if(!bucket||bucket.key!==key){bucket={key,row:[key*mins*60,r[1],r[2],r[3],r[4],r[5]]};out.push(bucket.row)}else{bucket.row[2]=Math.max(bucket.row[2],r[2]);bucket.row[3]=Math.min(bucket.row[3],r[3]);bucket.row[4]=r[4];bucket.row[5]+=r[5]}}return out}
+function calcEMA(vals,p){if(vals.length<p)return [];let k=2/(p+1),v=vals.slice(0,p).reduce((a,b)=>a+b,0)/p,out=Array(p-1).fill(null);out.push(v);for(let i=p;i<vals.length;i++){v=vals[i]*k+v*(1-k);out.push(v)}return out}
+function calcRSI(vals,p=14){if(vals.length<=p)return null;let gain=0,loss=0;for(let i=1;i<=p;i++){let d=vals[i]-vals[i-1];if(d>0)gain+=d;else loss-=d}let ag=gain/p,al=loss/p;for(let i=p+1;i<vals.length;i++){let d=vals[i]-vals[i-1];ag=(ag*(p-1)+Math.max(d,0))/p;al=(al*(p-1)+Math.max(-d,0))/p}return al===0?100:100-100/(1+ag/al)}
+function calcADX(rows,p=14){if(rows.length<p*2+1)return null;let tr=[],pdm=[],mdm=[];for(let i=1;i<rows.length;i++){let h=rows[i][2],l=rows[i][3],ph=rows[i-1][2],pl=rows[i-1][3],pc=rows[i-1][4];tr.push(Math.max(h-l,Math.abs(h-pc),Math.abs(l-pc)));let up=h-ph,down=pl-l;pdm.push(up>down&&up>0?up:0);mdm.push(down>up&&down>0?down:0)}let dx=[];for(let i=p-1;i<tr.length;i++){let atr=0,plus=0,minus=0;for(let j=i-p+1;j<=i;j++){atr+=tr[j];plus+=pdm[j];minus+=mdm[j]}let diP=100*plus/(atr||1),diM=100*minus/(atr||1);dx.push(100*Math.abs(diP-diM)/((diP+diM)||1))}if(dx.length<p)return null;return dx.slice(-p).reduce((a,b)=>a+b,0)/p}
+function calcSupertrend(rows,p=10,mult=3){if(rows.length<p+2)return null;let trs=[];for(let i=1;i<rows.length;i++){let r=rows[i],pr=rows[i-1];trs.push(Math.max(r[2]-r[3],Math.abs(r[2]-pr[4]),Math.abs(r[3]-pr[4])))}let atr=trs.slice(-p).reduce((a,b)=>a+b,0)/p,last=rows[rows.length-1],mid=(last[2]+last[3])/2,band=mid-mult*atr;return {direction:last[4]>=mid?'BULLISH':'BEARISH',value:band,atr}}
+function updateTechnical(){
+ let rows=candleData,cl=rows.map(r=>Number(r[4])),e9=calcEMA(cl,9),e20=calcEMA(cl,20),rsi=calcRSI(cl),adx=calcADX(rows),st=calcSupertrend(rows);
+ el('ema9Value').textContent=e9.length?e9[e9.length-1].toFixed(2):'Need 9 candles';
+ el('ema20Value').textContent=e20.length?e20[e20.length-1].toFixed(2):'Need 20 candles';
+ el('supertrendValue').textContent=st?st.direction:'Need 12 candles';
+ el('rsiValue').textContent=rsi===null?'—':rsi.toFixed(2);
+ el('rsiText').textContent=rsi===null?'Need 15 candles':rsi>70?'Overbought zone':rsi<30?'Oversold zone':'Neutral range';
+ let macdLine=calcEMA(cl,12),sigBase=calcEMA(cl,26),macd=macdLine.length&&sigBase.length?macdLine[macdLine.length-1]-sigBase[sigBase.length-1]:null;
+ el('macdValue').textContent=macd===null?'—':macd.toFixed(2);el('macdText').textContent=macd===null?'Need 26 candles':macd>0?'Positive momentum':'Negative momentum';
+ el('adxValue').textContent=adx===null?'—':adx.toFixed(2);el('adxText').textContent=adx===null?'Need 28 candles':adx>=25?'Trending market':'Weak / range-bound';
+ let up=e9.length&&e20.length&&cl[cl.length-1]>e20[e20.length-1]&&e9[e9.length-1]>e20[e20.length-1]&&st?.direction==='BULLISH';
+ let dn=e9.length&&e20.length&&cl[cl.length-1]<e20[e20.length-1]&&e9[e9.length-1]<e20[e20.length-1]&&st?.direction==='BEARISH';
+ el('aiSetup').textContent=up?'CE WATCH':dn?'PE WATCH':'WAIT';
+ el('aiReason').textContent=rows.length<30?'குறைந்தது 30 candles load செய்யவும்.':(up?'5m momentum bullish; 15m trend confirmation மற்றும் CPR breakout இன்னும் சரிபார்க்கவும்.':dn?'5m momentum bearish; 15m trend confirmation மற்றும் CPR breakdown இன்னும் சரிபார்க்கவும்.':'EMA / Supertrend ஒரே திசையில் இல்லை; setup வரும்வரை WAIT.');
+}
+function drawAdvancedChart(){drawChart();updateTechnical()}
+el('loadCsv').onclick=()=>{let f=el('csvFile').files[0];if(!f){el('csvStatus').textContent='முதலில் CSV file தேர்வு செய்யவும்';return}let reader=new FileReader();reader.onload=()=>{try{let rows=parseCSV(String(reader.result)),interval=Number(el('candleInterval').value);if(interval===15&&rows.length&&Number(el('candleInterval').value)===15)rows=aggregateCandles(rows,15);candleData=rows.slice(-1000);csvLoaded=true;el('csvStatus').textContent='CSV loaded: '+candleData.length+' candles · '+interval+' minute view';drawAdvancedChart()}catch(e){el('csvStatus').textContent='CSV Error: '+e.message}};reader.readAsText(f)};
+el('loadBrokerCandles').onclick=async()=>{let interval=el('candleInterval').value,sym=el('dataSymbol').value;try{let r=await fetch('/api/fyers/candles?symbol='+encodeURIComponent(sym)+'&resolution='+interval,{cache:'no-store'}),d=await r.json();if(!d.ok)throw new Error(d.error||'FYERS historical data unavailable');candleData=d.candles||[];csvLoaded=false;el('marketSelect').value=sym;el('csvStatus').textContent='FYERS historical data loaded: '+candleData.length+' candles · '+interval+' minute';drawAdvancedChart();lastStrategyAt=0;loadAnalysis()}catch(e){el('csvStatus').textContent='FYERS data: '+e.message}};
+el('candleInterval').onchange=()=>{if(csvLoaded&&el('csvFile').files[0])el('csvStatus').textContent='Interval changed. Press LOAD CSV again to rebuild chart.';else el('csvStatus').textContent='Press LOAD FYERS DATA to fetch selected interval.'};
+const oldLoadAnalysis=loadAnalysis;
+loadAnalysis=async function(){await oldLoadAnalysis();updateTechnical()};
+el('demoBuy').onclick=()=>{if(demoOpen){el('demoStatus').textContent='ஒரு open demo position ஏற்கனவே உள்ளது. முதலில் Exit செய்யவும்.';return}let entry=Number(el('demoEntry').value),qty=Number(el('demoQty').value);if(!(entry>0&&qty>0)){el('demoStatus').textContent='Entry premium மற்றும் quantity சரியாக உள்ளிடவும்.';return}demoOpen={side:el('demoSide').value,entry,qty};el('demoPosition').textContent=demoOpen.side+' · '+qty+' units';el('demoValue').textContent=fmt(entry*qty);el('demoStatus').textContent='Paper position opened. Exit premium உள்ளிட்டு EXIT TRADE அழுத்தவும்.'};
+el('demoExitBtn').onclick=()=>{if(!demoOpen){el('demoStatus').textContent='Open demo position இல்லை.';return}let exit=Number(el('demoExit').value);if(!(exit>=0)){el('demoStatus').textContent='Exit premium உள்ளிடவும்.';return}demoLastPnl=(exit-demoOpen.entry)*demoOpen.qty;el('demoPnl').textContent=fmt(demoLastPnl);el('demoPnl').className=demoLastPnl>=0?'green':'red';el('demoStatus').textContent='Demo closed: '+demoOpen.side+' · Net P&L before charges '+fmt(demoLastPnl);demoOpen=null;el('demoPosition').textContent='NONE';el('demoValue').textContent='₹0.00'};
+
 renderJournal();drawChart();refresh();
 </script>
 </body></html>
