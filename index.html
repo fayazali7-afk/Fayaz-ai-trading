@@ -432,7 +432,7 @@ el('trainMlBtn').onclick=async()=>{
   el('mlBalancedAccuracy').textContent=Number((m.balanced_accuracy||0)*100).toFixed(1)+'%';
   el('mlBaselineAccuracy').textContent=Number((m.baseline_accuracy||0)*100).toFixed(1)+'%';
   el('mlWalkForward').textContent=m.walk_forward?((Number(m.walk_forward.accuracy||0)*100).toFixed(1)+'%'):'—';
-  const weak=Number(m.test_accuracy)<0.40||Number(m.test_accuracy)<=Number(m.baseline_accuracy||0)||Number(m.balanced_accuracy||0)<0.40;
+  const weak=Number(m.test_accuracy)<0.40||Number(m.test_accuracy)<=Number(m.baseline_accuracy||0)||Number(m.balanced_accuracy||0)<0.40||Number(m.walk_forward?.accuracy||0)<=Number(m.walk_forward?.baseline_accuracy||0)||Number(m.walk_forward?.balanced_accuracy||0)<0.40;
   el('mlModelStatus').textContent=weak?'TRAINED · LOW EDGE':'TRAINED · CHECK VALIDATION';
   el('mlTrainStatus').textContent='Training complete for '+(d.symbol||el('marketSelect').value)+'. History: '+(m.history_days_requested||'—')+' days · Candles: '+(m.historical_candles||'—')+' · Test rows: '+m.test_samples+' · Accuracy: '+(Number(m.test_accuracy*100).toFixed(1))+'% · Balanced: '+(Number(m.balanced_accuracy*100).toFixed(1))+'% · Walk-forward: '+(Number((m.walk_forward?.accuracy||0)*100).toFixed(1))+'% · Majority baseline: '+(Number((m.baseline_accuracy||0)*100).toFixed(1))+'%. '+(weak?'LOW EDGE: do not use ML prediction for entries.':'Historical holdout only; validate on paper before use.')+' Separate model per index. Free server restart may reset model files.';
   await loadAdvanced();
