@@ -155,7 +155,12 @@ def ema(values, period=20):
 
 @app.get("/")
 def home():
-    return send_from_directory(".", "index.html")
+    response = send_from_directory(".", "index.html")
+    # Dashboard HTML contains inline CSS; prevent stale mobile browser/CDN copies.
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    response.headers["Pragma"] = "no-cache"
+    response.headers["Expires"] = "0"
+    return response
 
 @app.get("/health")
 def health():
