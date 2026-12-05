@@ -91,23 +91,28 @@ def train(rows, horizon=3, threshold=0.0005, epochs=320, symbol=None):
             for j in range(len(weights[k])):
                 g=grads[k][j]/len(xs)+(reg*weights[k][j] if j else 0)
                 weights[k][j]-=lr*g
-    correct=0; pred_counts=[0,0,0]; class_correct=[0,0,0]
+    correct=0; pred_counts=[0,0,0]; actual_counts=[0,0,0]; class_correct=[0,0,0]
     for f,y in testset:
+        actual_counts[y]+=1
         xx=[1.0]+norm(f); p=_softmax([sum(w*v for w,v in zip(row,xx)) for row in weights])
         pred=max(range(3),key=lambda k:p[k]); pred_counts[pred]+=1
         if pred==y: correct+=1; class_correct[y]+=1
-    recalls=[class_correct[k]/max(1,sum(1 for _,y in testset if y==k)) for k in range(3)]
-    model={"version":"FAYAZ-ML-1","created_at":int(time.time()),"features":FEATURE_NAMES,
+    recalls=[class_correct[k]/max(1,actual_counts[k]) for k in range(3)]
+    baseline=max(actual_counts)/len(testset)
+    accuracy=correct/len(testset)
+    balanced=sum(recalls)/3
+    model={"version":"FAYAZ-ML-2","created_at":int(time.time()),"features":FEATURE_NAMES,
         "means":means,"stds":stds,"weights":weights,"classes":["BEARISH","NEUTRAL","BULLISH"],
         "horizon_candles":horizon,"label_threshold":threshold,"train_samples":len(trainset),
-        "test_samples":len(testset),"class_counts":counts,"test_accuracy":correct/len(testset),
-        "balanced_accuracy":sum(recalls)/3,"test_class_counts":pred_counts,"symbol":symbol or "default"}
+        "test_samples":len(testset),"class_counts":counts,"test_accuracy":accuracy,
+        "balanced_accuracy":balanced,"baseline_accuracy":baseline,
+        "test_class_counts":pred_counts,"actual_test_class_counts":actual_counts,"symbol":symbol or "default"}
     path=_model_path(symbol)
     os.makedirs(os.path.dirname(path) or ".",exist_ok=True)
     tmp=path+".tmp"
     with open(tmp,"w",encoding="utf-8") as f: json.dump(model,f)
     os.replace(tmp,path)
-    return {k:model[k] for k in ("version","train_samples","test_samples","class_counts","test_class_counts","test_accuracy","balanced_accuracy","created_at")}
+    return {k:model[k] for k in ("version","train_samples","test_samples","class_counts","test_class_counts","actual_test_class_counts","test_accuracy","balanced_accuracy","baseline_accuracy","created_at")}
 
 def load_model(symbol=None):
     path=_model_path(symbol)
@@ -131,5 +136,5 @@ def predict(rows, symbol=None):
     k=max(range(3),key=lambda z:p[z])
     return {"available":True,"model_version":model["version"],"prediction":model["classes"][k],
         "probabilities":{model["classes"][j]:round(p[j],4) for j in range(3)},
-        "test_accuracy":round(model["test_accuracy"],4),"balanced_accuracy":round(model["balanced_accuracy"],4),
+        "test_accuracy":round(model["test_accuracy"],4),"balanced_accuracy":round(model["balanced_accuracy"],4),"baseline_accuracy":round(model.get("baseline_accuracy",0),4),
         "trained_at":model["created_at"],"horizon_candles":model["horizon_candles"]}
