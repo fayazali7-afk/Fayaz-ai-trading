@@ -9,6 +9,7 @@ import fayaz_ml
 app = Flask(__name__)
 APP_ID = os.getenv("FYERS_APP_ID", "").strip()
 APP_SECRET = os.getenv("FYERS_APP_SECRET", "").strip()
+TRAIN_TOKEN = os.getenv("AI_ENDPOINT_TOKEN", "").strip()
 REDIRECT_URI = os.getenv("FYERS_REDIRECT_URI", "").strip()
 API_HOST = os.getenv("FYERS_API_HOST", "https://api-t1.fyers.in").rstrip("/")
 SYMBOLS = ["NSE:NIFTY50-INDEX", "NSE:NIFTYBANK-INDEX"]
@@ -464,8 +465,8 @@ def fayaz_ai_status():
         "name": "FAYAZ AI CORE",
         "connected": True,
         "ready": True,
-        "mode": "internal_rule_engine_v1",
-        "model_type": "explainable_multi_indicator_rules",
+        "mode": "internal_rule_engine_plus_optional_ml",
+        "model_type": "explainable_rules_and_logistic_ml",
         "trained_ml_model": bool(fayaz_ml.load_model()),
         "ml_model": (lambda m: {"version":m.get("version"),"trained_at":m.get("created_at"),
             "test_accuracy":m.get("test_accuracy"),"balanced_accuracy":m.get("balanced_accuracy"),
@@ -525,6 +526,9 @@ def fayaz_ai_train():
     global _last_ml_train
     if not access_token:
         return jsonify({"ok":False,"error":"FYERS login required before training","orders_enabled":False}),401
+    supplied=request.headers.get("X-FAYAZ-TRAIN-TOKEN","")
+    if TRAIN_TOKEN and not hmac.compare_digest(supplied,TRAIN_TOKEN):
+        return jsonify({"ok":False,"error":"Training authorization required. Enter the AI_ENDPOINT_TOKEN from your private Render settings.","orders_enabled":False}),403
     if time.time() - _last_ml_train < 300:
         return jsonify({"ok":False,"error":"Training rate limit: wait 5 minutes before retraining","orders_enabled":False}),429
     symbol=request.args.get("symbol",SYMBOLS[0])
