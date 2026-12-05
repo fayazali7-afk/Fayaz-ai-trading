@@ -463,7 +463,7 @@ renderJournal();drawChart();refresh();
  <div class="labgrid">
   <div class="labfield"><label>STRATEGY</label><select id="flStrategy"><option value="cpr">CPR + EMA20 + 15m trend</option><option value="vwap">VWAP + EMA9/20 trend</option><option value="orb">Opening Range Breakout</option></select></div>
   <div class="labfield"><label>SLIPPAGE (INDEX POINTS / SIDE)</label><input id="flSlip" type="number" min="0" max="10" step=".1" value="0.5"></div>
-  <div class="labfield"><label>CHARGES (₹ / ROUND TRIP)</label><input id="flFees" type="number" min="0" max="500" step="1" value="40"></div>
+  
   <div class="labfield"><label>REWARD : RISK</label><select id="flRR"><option value="1.5">1 : 1.5</option><option value="2">1 : 2</option><option value="1">1 : 1</option></select></div>
   <div class="labfield"><label>MAX TRADES / DAY</label><select id="flMax"><option>1</option><option>2</option><option>3</option></select></div>
   <div class="labfield"><label>DATA WINDOW</label><select id="flWindow"><option value="all">All loaded candles</option><option value="500">Last 500 candles</option><option value="200">Last 200 candles</option></select></div>
@@ -475,7 +475,7 @@ renderJournal();drawChart();refresh();
   <div class="labmetric"><small>PROFIT FACTOR</small><b id="flPF">—</b></div><div class="labmetric"><small>MAX DRAWDOWN (PTS)</small><b id="flDD">—</b></div><div class="labmetric"><small>AVG / TRADE (PTS)</small><b id="flAvg">—</b></div>
  </div>
  <div class="scroll"><table class="labtable"><thead><tr><th>DATE / TIME</th><th>SIDE</th><th>ENTRY</th><th>EXIT</th><th>REASON</th><th>NET PTS</th></tr></thead><tbody id="flRows"><tr><td colspan="6">No backtest run yet</td></tr></tbody></table></div>
- <p class="note">Model assumptions: signal candle close → next candle open entry; SL/target checked on following candles; if SL and target hit in the same candle, SL is assumed first (conservative); open trades are closed at 15:20 IST. Slippage and charges are deducted. Past simulation is not a profit guarantee.</p>
+ <p class="note">Model assumptions: signal candle close → next candle open entry; SL/target checked on following candles; if SL and target hit in the same candle, SL is assumed first (conservative); open trades are closed at 15:20 IST. Slippage is deducted; brokerage and taxes are not converted into index points and are not included. Past simulation is not a profit guarantee.</p>
  </div></section>`;
  const optionSection=[...main.querySelectorAll('section.section')].find(s=>(s.querySelector('h2')?.textContent||'').includes('LIVE CE / PE OPTION BOARD'));
  if(optionSection)optionSection.after(details);else{const hero=main.querySelector('.hero');if(hero)hero.after(details);else main.prepend(details)}
@@ -484,7 +484,7 @@ renderJournal();drawChart();refresh();
  const istTime=ts=>new Date(ts*1000).toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit',hour12:false});
  const ema=(v,p)=>{if(v.length<p)return[];let k=2/(p+1),x=v.slice(0,p).reduce((a,b)=>a+b,0)/p,o=Array(p-1).fill(null);o.push(x);for(let i=p;i<v.length;i++){x=v[i]*k+x*(1-k);o.push(x)}return o};
  function backtest(){
-  const source=(window.candleData||[]).filter(r=>Array.isArray(r)&&r.length>=6).slice();
+  const source=(typeof candleData !== 'undefined' ? candleData : []).filter(r=>Array.isArray(r)&&r.length>=6).slice();
   const win=$('flWindow').value==='all'?source:source.slice(-Number($('flWindow').value));
   if(win.length<80){$('flStatus').textContent='குறைந்தது 80 valid 5-minute candles தேவை. Historical Data பகுதியில் 5-minute data load செய்யவும்.';return}
   const rows=win.map(r=>r.map(Number)).filter(r=>r.every(Number.isFinite)).sort((a,b)=>a[0]-b[0]);
@@ -497,9 +497,9 @@ renderJournal();drawChart();refresh();
   rows.forEach((r,i)=>{const d=istDate(r[0]),v=Math.max(0,r[5]),typ=(r[2]+r[3]+r[4])/3;cum[d]??={pv:0,vol:0};cum[d].pv+=typ*v;cum[d].vol+=v;vwap[i]=cum[d].vol?cum[d].pv/cum[d].vol:null});
   const agg15=[];rows.forEach((r,i)=>{const key=Math.floor(r[0]/900);let b=agg15[agg15.length-1];if(!b||b.key!==key){b={key,close:r[4],time:r[0]};agg15.push(b)}else b.close=r[4]});
   const trendAt=i=>{const k=Math.floor(rows[i][0]/900),hist=agg15.filter(x=>x.key<k).map(x=>x.close);if(hist.length<20)return 0;const e=ema(hist,20);return hist[hist.length-1]>e[e.length-1]?1:hist[hist.length-1]<e[e.length-1]?-1:0};
-  const slip=Math.max(0,Number($('flSlip').value)||0),fees=Math.max(0,Number($('flFees').value)||0),rr=Number($('flRR').value),maxDay=Number($('flMax').value),mode=$('flStrategy').value;
+  const slip=Math.max(0,Number($('flSlip').value)||0),rr=Number($('flRR').value),maxDay=Number($('flMax').value),mode=$('flStrategy').value;
   let trades=[],dayCount={},pos=null;
-  function closePos(i,price,why){const r=rows[i],exit=price+(pos.side==='CE'?-slip:slip),gross=(exit-pos.entry)*(pos.side==='CE'?1:-1),net=gross-2*slip-fees/Math.max(1,pos.qty||1);trades.push({time:pos.time,side:pos.side,entry:pos.entry,exit,why,net,date:istDate(pos.ts)});pos=null}
+  function closePos(i,price,why){const r=rows[i],exit=price+(pos.side==='CE'?-slip:slip),gross=(exit-pos.entry)*(pos.side==='CE'?1:-1),net=gross;trades.push({time:pos.time,side:pos.side,entry:pos.entry,exit,why,net,date:istDate(pos.ts)});pos=null}
   for(let i=30;i<rows.length-1;i++){
    const r=rows[i],next=rows[i+1],day=istDate(r[0]),tm=istTime(r[0]);
    if(pos){
