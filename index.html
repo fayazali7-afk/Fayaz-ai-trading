@@ -402,7 +402,7 @@ loadAnalysis=async function(){await oldLoadAnalysis();overlayIndicators();update
 
 el('trainMlBtn').onclick=async()=>{
  const b=el('trainMlBtn');b.disabled=true;b.textContent='TRAINING...';
- el('mlTrainStatus').textContent='FYERS historical candles எடுக்கப்பட்டு chronological train/test validation நடக்கிறது. தயவுசெய்து காத்திருக்கவும்.';
+ el('mlTrainStatus').textContent='தேர்ந்தெடுத்த index-க்கான FYERS historical candles எடுக்கப்பட்டு தனி ML model train செய்யப்படுகிறது. தயவுசெய்து காத்திருக்கவும்.';
  try{
   const url='/api/fayaz-ai/train?symbol='+encodeURIComponent(el('marketSelect').value);
   let r=await fetch(url,{method:'POST',cache:'no-store'}),d=await r.json();
@@ -415,7 +415,7 @@ el('trainMlBtn').onclick=async()=>{
   const m=d.metrics||{};
   el('mlModelStatus').textContent='TRAINED · '+m.train_samples+' ROWS';
   el('mlAccuracy').textContent=(Number(m.test_accuracy*100).toFixed(1)+'%');
-  el('mlTrainStatus').textContent='Training complete. Test rows: '+m.test_samples+' · Balanced accuracy: '+(Number(m.balanced_accuracy*100).toFixed(1))+'% · These are historical holdout results, not future returns. Model file may reset when free server restarts.';
+  el('mlTrainStatus').textContent='Training complete for '+(d.symbol||el('marketSelect').value)+'. Test rows: '+m.test_samples+' · Balanced accuracy: '+(Number(m.balanced_accuracy*100).toFixed(1))+'% · Historical holdout only; not future returns. Separate model per index. Free server restart may reset model files.';
   await loadAdvanced();
  }catch(e){el('mlTrainStatus').textContent='Training: '+e.message}
  finally{b.disabled=false;b.textContent='TRAIN FAYAZ AI MODEL'}
