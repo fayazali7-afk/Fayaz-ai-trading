@@ -1,4 +1,4 @@
-import os, secrets, threading, time
+import os, secrets, threading, time, hmac, hashlib
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlencode
 from flask import Flask, jsonify, redirect, request, send_from_directory
@@ -12,7 +12,6 @@ REDIRECT_URI = os.getenv("FYERS_REDIRECT_URI", "").strip()
 API_HOST = os.getenv("FYERS_API_HOST", "https://api-t1.fyers.in").rstrip("/")
 SYMBOLS = ["NSE:NIFTY50-INDEX", "NSE:NIFTYBANK-INDEX"]
 lock = threading.RLock()
-oauth_state = None
 access_token = None
 socket = None
 ticks = {}
@@ -20,6 +19,24 @@ socket_status = {"connected": False, "message": "FYERS login required", "last_er
 
 def now():
     return datetime.now(timezone.utc).isoformat()
+
+def make_oauth_state():
+    # Signed, self-contained state works across Render instances during rolling deploys.
+    stamp = str(int(time.time()))
+    nonce = secrets.token_urlsafe(24)
+    payload = f"{stamp}.{nonce}"
+    signature = hmac.new(APP_SECRET.encode(), payload.encode(), hashlib.sha256).hexdigest()
+    return f"{payload}.{signature}"
+
+def valid_oauth_state(state):
+    try:
+        stamp, nonce, signature = state.split(".", 2)
+        payload = f"{stamp}.{nonce}"
+        expected = hmac.new(APP_SECRET.encode(), payload.encode(), hashlib.sha256).hexdigest()
+        age = int(time.time()) - int(stamp)
+        return 0 <= age <= 600 and secrets.compare_digest(signature, expected)
+    except (ValueError, TypeError):
+        return False
 
 def fyers_client():
     if not (APP_ID and access_token):
@@ -104,20 +121,19 @@ def health():
 
 @app.get("/fyers/login")
 def fyers_login():
-    global oauth_state
     if not (APP_ID and APP_SECRET and REDIRECT_URI):
         return jsonify({"ok": False, "error": "FYERS environment variables missing"}), 503
-    oauth_state = secrets.token_urlsafe(24)
-    params = {"client_id": APP_ID, "redirect_uri": REDIRECT_URI, "response_type": "code", "state": oauth_state}
+    state = make_oauth_state()
+    params = {"client_id": APP_ID, "redirect_uri": REDIRECT_URI, "response_type": "code", "state": state}
     return redirect(f"{API_HOST}/api/v3/generate-authcode?{urlencode(params)}")
 
 @app.get("/fyers/callback")
 def fyers_callback():
-    global access_token, oauth_state
+    global access_token
     code = request.args.get("auth_code", "")
     state = request.args.get("state", "")
-    if not code or not oauth_state or not secrets.compare_digest(state, oauth_state):
-        return jsonify({"ok": False, "error": "Missing auth_code or OAuth state mismatch. Start again at /fyers/login."}), 400
+    if not code or not valid_oauth_state(state):
+        return jsonify({"ok": False, "error": "OAuth state invalid or expired. Start again at /fyers/login."}), 400
     try:
         session = fyersModel.SessionModel(client_id=APP_ID, secret_key=APP_SECRET,
             redirect_uri=REDIRECT_URI, response_type="code", grant_type="authorization_code")
@@ -127,7 +143,6 @@ def fyers_callback():
             app.logger.error("FYERS token exchange rejected: %s", (result or {}).get("message", "unknown"))
             return jsonify({"ok": False, "error": "FYERS token exchange failed. Check app settings and Render logs."}), 401
         access_token = result["access_token"]
-        oauth_state = None
         with lock:
             ticks.clear()
             socket_status.update(connected=False, message="Token received; starting live data socket", last_error=None)
