@@ -211,6 +211,7 @@ def fyers_strategy():
             signal, reason = "BUY PE", "5m CPR lower breakdown + EMA20; 15m EMA20 trend bearish"
             sl = float(last[2]); target = c - (sl - c) * 1.5
         return jsonify({"ok": True, "symbol": symbol, "signal": signal, "reason": reason,
+            "trend": "BULLISH" if trend_up else ("BEARISH" if trend_down else "SIDEWAYS"),
             "last_close": c, "ema20_5m": round(e5[-1], 2), "ema20_15m": round(e15[-1], 2),
             "cpr": {"pivot": round(pivot, 2), "lower": round(lower, 2), "upper": round(upper, 2)},
             "stop_loss_reference": round(sl, 2) if sl is not None else None,
