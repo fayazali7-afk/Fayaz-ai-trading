@@ -12,7 +12,7 @@ APP_SECRET = os.getenv("FYERS_APP_SECRET", "").strip()
 TRAIN_TOKEN = os.getenv("AI_ENDPOINT_TOKEN", "").strip()
 REDIRECT_URI = os.getenv("FYERS_REDIRECT_URI", "").strip()
 API_HOST = os.getenv("FYERS_API_HOST", "https://api-t1.fyers.in").rstrip("/")
-SYMBOLS = ["NSE:NIFTY50-INDEX", "NSE:NIFTYBANK-INDEX"]
+SYMBOLS = ["NSE:NIFTY50-INDEX", "NSE:NIFTYBANK-INDEX", "BSE:SENSEX-INDEX"]
 lock = threading.RLock()
 access_token = None
 socket = None
@@ -504,7 +504,7 @@ def fyers_option_candles():
     symbol=request.args.get("symbol","").strip()
     resolution=request.args.get("resolution","5")
     # Only NSE option contracts returned by the option-chain endpoint are accepted.
-    if not (symbol.startswith("NSE:") and (symbol.endswith("CE") or symbol.endswith("PE"))) or resolution not in ("1","5","15"):
+    if not (symbol.startswith(("NSE:","BSE:")) and (symbol.endswith("CE") or symbol.endswith("PE")) ) or resolution not in ("1","5","15"):
         return jsonify({"ok":False,"error":"Valid NSE CE/PE contract and 1/5/15 minute interval required"}),400
     try:
         rows=completed(history(symbol,resolution,5*24*60),int(resolution))
