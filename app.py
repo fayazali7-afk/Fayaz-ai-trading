@@ -515,6 +515,9 @@ def fyers_option_candles():
 
 @app.get("/api/fayaz-ai/status")
 def fayaz_ai_status():
+    symbol=request.args.get("symbol",SYMBOLS[0])
+    if symbol not in SYMBOLS:
+        return jsonify({"ready":False,"error":"Unsupported symbol","orders_enabled":False}),400
     # Internal FAYAZ AI Core v1 is served by this app; this is deterministic analysis,
     # not a trained neural model or a third-party LLM.
     return jsonify({
@@ -526,7 +529,7 @@ def fayaz_ai_status():
         "trained_ml_model": bool(fayaz_ml.load_model(symbol)),
         "ml_model": (lambda m: {"version":m.get("version"),"trained_at":m.get("created_at"),
             "test_accuracy":m.get("test_accuracy"),"balanced_accuracy":m.get("balanced_accuracy"),
-            "train_samples":m.get("train_samples"),"test_samples":m.get("test_samples")} if m else None)(fayaz_ml.load_model()),
+            "train_samples":m.get("train_samples"),"test_samples":m.get("test_samples")} if m else None)(fayaz_ml.load_model(symbol)),
         "analysis_endpoint": "/api/fayaz-ai/analyze",
         "training_endpoint": "/api/fayaz-ai/train",
         "model_status_endpoint": "/api/fayaz-ai/model",
@@ -551,7 +554,7 @@ def fayaz_ai_analyze():
         result.update({
             "engine": "FAYAZ AI CORE v2",
             "model_type": "rule_engine_plus_optional_logistic_ml",
-            "trained_ml_model": bool(fayaz_ml.load_model()),
+            "trained_ml_model": bool(fayaz_ml.load_model(symbol)),
             "ml_prediction": fayaz_ml.predict(ml_rows, symbol),
             "data_source": "FYERS completed historical candles",
             "orders_enabled": False
