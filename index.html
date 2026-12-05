@@ -47,6 +47,51 @@ body{background:radial-gradient(ellipse at 50% -10%,#303030 0,transparent 42%),l
 .filehint{color:#39C95A}.indicator-line{font-size:10px;color:#b6b6b6}
 #loadCsv,#loadBrokerCandles,#demoBuy,#demoExitBtn{cursor:pointer}
 #csvFile{padding:8px}
+
+/* FAYAZ PRO compact neon command-center layout */
+:root{--bg:#030817;--panel:#07162c;--line:#174b83;--cyan:#00d9ff;--blue:#1678ff;--green:#00e69a;--red:#ff426b;--gold:#e9f4ff;--muted:#91aac8;--white:#f4f9ff}
+body{background:radial-gradient(ellipse at 50% -12%,#063d7b 0,transparent 43%),linear-gradient(180deg,#020713,#06152c 58%,#020713);color:var(--white)}
+.topbar{background:#030a18ed;border-bottom:1px solid #1260a8;box-shadow:0 5px 24px #001b3c88}
+.logo{background:linear-gradient(145deg,#00e5ff,#176bff 68%,#814cff);color:#031020;box-shadow:0 0 25px #00bfff66}
+.eyebrow,.herohead,.sectitle,.history th{color:#00d9ff}
+.status{border-color:#27608d;background:#071b34;color:#c6d9ef}
+.status.live{color:#00e69a;border-color:#00e69a;background:#003c2b88}
+.hero{position:relative;border:1px solid #0878bd;background:radial-gradient(circle at 53% 25%,#06488788,transparent 52%),linear-gradient(145deg,#071a35,#030b19);box-shadow:0 0 28px #007bff38,inset 0 0 28px #007bff16}
+.chartbox{height:clamp(170px,34vw,260px);border-color:#15518b;background:linear-gradient(180deg,#07172d,#061020)}
+.signal,.panel{border-color:#14518b;background:linear-gradient(145deg,#0a2344,#071326)}
+.metric,.risk,.stratitem{background:#061226;border-color:#153e68}
+.green{color:#00e69a!important}.red{color:#ff426b!important}.gold{color:#d8eaff!important}
+.tradebtn{border-color:#00e69a;background:linear-gradient(135deg,#00a96d,#00e69a);color:#001b15;box-shadow:0 0 20px #00e69a33}
+.tradebtn.sell{border-color:#ff426b;background:linear-gradient(135deg,#b91645,#ff426b);color:#fff;box-shadow:0 0 20px #ff426b33}
+.btn{border-color:#1765a5;background:#0b2d57;color:#eaf6ff}
+.btn.primary{background:linear-gradient(100deg,#00cde8,#1678ff);color:#001324}
+.field input,.field select,.marketrow select{background:#061226;color:#f5f9ff;border-color:#204b78}
+.history th,.history td{border-bottom-color:#173657}
+.disclaimer{border-color:#8c682c77;background:#38290c55;color:#eacb88}
+.note,.sub,.stamp{color:#91aac8}
+.wrap{max-width:1180px}
+.hero{margin-top:13px;padding:clamp(12px,2.5vw,22px)}
+.herohead{font-size:13px}
+.analysis{gap:8px}
+.signal{box-shadow:inset 0 0 18px #00bfff0c}
+.section{margin-top:0}
+.compact-module{margin:10px 0;border:1px solid #14518b;border-radius:15px;background:linear-gradient(145deg,#0a1c35,#061225);overflow:hidden;box-shadow:0 8px 22px #0004}
+.compact-module>summary{list-style:none;cursor:pointer;padding:13px 15px;display:flex;align-items:center;justify-content:space-between;gap:10px;color:#00d9ff;font-size:12px;font-weight:950;letter-spacing:.7px}
+.compact-module>summary::-webkit-details-marker{display:none}
+.compact-module>summary:after{content:"＋";color:#00d9ff;font-size:17px}
+.compact-module[open]>summary:after{content:"−"}
+.compact-module[open]>summary{border-bottom:1px solid #174b83;background:#0a2344}
+.compact-module>.section{padding:0 12px 12px}
+.compact-module>.section>.sectitle{display:none}
+.compact-module .panel{box-shadow:none}
+#tradingConsoleSection{margin:12px 0}
+#tradingConsoleSection .panel{border-color:#1764a7;box-shadow:0 0 22px #006dff20}
+#tradingConsoleSection .metric strong{font-size:clamp(17px,4vw,24px)}
+#tradingConsoleSection .actions{margin-top:12px}
+#tradingConsoleSection .tradebtn{min-height:54px;font-size:clamp(13px,3vw,17px)}
+@media(max-width:520px){.wrap{padding-left:10px;padding-right:10px}.analysis{grid-template-columns:repeat(3,minmax(0,1fr))}.signal{padding:8px}.signal strong{font-size:12px}.signal em{font-size:8px}.console{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.metric{padding:8px}.metric strong{font-size:15px}.riskgrid{gap:6px}.risk{padding:8px}.compact-module>summary{padding:12px;font-size:11px}}
+@media(max-width:360px){.analysis{grid-template-columns:1fr}.console{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 </style>
 </head>
 <body>
@@ -307,6 +352,30 @@ el('trainMlBtn').onclick=async()=>{
 
 el('demoBuy').onclick=()=>{if(demoOpen){el('demoStatus').textContent='ஒரு open demo position ஏற்கனவே உள்ளது. முதலில் Exit செய்யவும்.';return}let entry=Number(el('demoEntry').value),qty=Number(el('demoQty').value);if(!(entry>0&&qty>0)){el('demoStatus').textContent='Entry premium மற்றும் quantity சரியாக உள்ளிடவும்.';return}demoOpen={side:el('demoSide').value,entry,qty};el('demoPosition').textContent=demoOpen.side+' · '+qty+' units';el('demoValue').textContent=fmt(entry*qty);el('demoStatus').textContent='Paper position opened. Exit premium உள்ளிட்டு EXIT TRADE அழுத்தவும்.'};
 el('demoExitBtn').onclick=()=>{if(!demoOpen){el('demoStatus').textContent='Open demo position இல்லை.';return}let exit=Number(el('demoExit').value);if(!(exit>=0)){el('demoStatus').textContent='Exit premium உள்ளிடவும்.';return}demoLastPnl=(exit-demoOpen.entry)*demoOpen.qty;el('demoPnl').textContent=fmt(demoLastPnl);el('demoPnl').className=demoLastPnl>=0?'green':'red';el('demoStatus').textContent='Demo closed: '+demoOpen.side+' · Net P&L before charges '+fmt(demoLastPnl);demoOpen=null;el('demoPosition').textContent='NONE';el('demoValue').textContent='₹0.00'};
+
+
+function buildCompactDashboard(){
+ const main=document.querySelector('main.wrap');
+ if(!main||main.dataset.compactReady==='1')return;
+ main.dataset.compactReady='1';
+ const sections=[...main.querySelectorAll(':scope > section.section')];
+ const consoleSection=sections.find(s=>(s.querySelector('h2')?.textContent||'').includes('TRADING CONSOLE'));
+ const hero=main.querySelector(':scope > .hero');
+ if(consoleSection&&hero){consoleSection.id='tradingConsoleSection';hero.after(consoleSection)}
+ for(const section of sections){
+  if(section===consoleSection)continue;
+  const heading=section.querySelector('h2');
+  if(!heading)continue;
+  const details=document.createElement('details');
+  details.className='compact-module';
+  const summary=document.createElement('summary');
+  summary.textContent=heading.textContent.trim();
+  details.appendChild(summary);
+  section.replaceWith(details);
+  details.appendChild(section);
+ }
+}
+buildCompactDashboard();
 
 renderJournal();drawChart();refresh();
 </script>
