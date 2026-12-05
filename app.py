@@ -523,7 +523,7 @@ def fayaz_ai_status():
         "ready": True,
         "mode": "internal_rule_engine_plus_optional_ml",
         "model_type": "explainable_rules_and_logistic_ml",
-        "trained_ml_model": bool(fayaz_ml.load_model()),
+        "trained_ml_model": bool(fayaz_ml.load_model(symbol)),
         "ml_model": (lambda m: {"version":m.get("version"),"trained_at":m.get("created_at"),
             "test_accuracy":m.get("test_accuracy"),"balanced_accuracy":m.get("balanced_accuracy"),
             "train_samples":m.get("train_samples"),"test_samples":m.get("test_samples")} if m else None)(fayaz_ml.load_model()),
@@ -552,7 +552,7 @@ def fayaz_ai_analyze():
             "engine": "FAYAZ AI CORE v2",
             "model_type": "rule_engine_plus_optional_logistic_ml",
             "trained_ml_model": bool(fayaz_ml.load_model()),
-            "ml_prediction": fayaz_ml.predict(ml_rows),
+            "ml_prediction": fayaz_ml.predict(ml_rows, symbol),
             "data_source": "FYERS completed historical candles",
             "orders_enabled": False
         })
@@ -566,12 +566,15 @@ _last_ml_train = 0.0
 
 @app.get("/api/fayaz-ai/model")
 def fayaz_ai_model_status():
-    model = fayaz_ml.load_model()
+    symbol=request.args.get("symbol",SYMBOLS[0])
+    if symbol not in SYMBOLS:
+        return jsonify({"ok":False,"error":"Unsupported symbol","orders_enabled":False}),400
+    model = fayaz_ml.load_model(symbol)
     if not model:
         return jsonify({"ok":True,"trained":False,"model_type":"multinomial_logistic_regression",
             "reason":"Train the model using authenticated FYERS historical candles.",
-            "storage":"ephemeral unless Render persistent disk is configured","orders_enabled":False})
-    return jsonify({"ok":True,"trained":True,"version":model.get("version"),
+            "symbol":symbol,"storage":"ephemeral unless Render persistent disk is configured","orders_enabled":False})
+    return jsonify({"ok":True,"trained":True,"symbol":symbol,"version":model.get("version"),
         "created_at":model.get("created_at"),"train_samples":model.get("train_samples"),
         "test_samples":model.get("test_samples"),"test_accuracy":model.get("test_accuracy"),
         "balanced_accuracy":model.get("balanced_accuracy"),"class_counts":model.get("class_counts"),
@@ -595,7 +598,7 @@ def fayaz_ai_train():
     _last_ml_train=time.time()
     try:
         rows=completed(history(symbol,"5",30*24*60),5)
-        metrics=fayaz_ml.train(rows)
+        metrics=fayaz_ml.train(rows,symbol=symbol)
         return jsonify({"ok":True,"trained":True,"symbol":symbol,"model_type":"multinomial_logistic_regression",
             "metrics":metrics,"validation":"chronological holdout; not a live-profit guarantee",
             "storage":"ephemeral unless Render persistent disk is configured","orders_enabled":False})
