@@ -100,6 +100,20 @@ body{background:radial-gradient(ellipse at 50% -10%,#303030 0,transparent 42%),l
 <p class="note" id="advIndicators">EMA9/20 · VWAP · RSI14 · MACD · ADX · ATR · Supertrend · Relative Volume · CPR · Swing S/R</p>
 <p class="note" id="advReasons">The algorithm waits for a completed 5-minute candle and confirmed 15-minute trend. No broker order is sent.</p>
 </div></section>
+<section class="section"><h2 class="sectitle">◈ LIVE OPTION CONTRACT PICKER</h2><div class="panel">
+<div class="analysis">
+<div class="signal"><small>RECOMMENDED CONTRACT</small><strong id="optionContract">WAIT</strong><em id="optionReason">Algorithm signal confirmed ஆன பிறகு option-chain scan நடக்கும்.</em></div>
+<div class="signal"><small>EXPIRY / STRIKE</small><strong id="optionExpiry">—</strong><em id="optionStrike">No contract selected</em></div>
+<div class="signal"><small>LIVE PREMIUM</small><strong id="optionPremium">—</strong><em id="optionBidAsk">Bid / Ask —</em></div>
+</div>
+<div class="riskgrid" style="margin-top:10px">
+<div class="risk"><small>DELTA</small><b id="optionDelta">—</b></div>
+<div class="risk"><small>BID-ASK SPREAD</small><b id="optionSpread">—</b></div>
+<div class="risk"><small>VOLUME</small><b id="optionVolume">—</b></div>
+<div class="risk"><small>OPEN INTEREST</small><b id="optionOI">—</b></div>
+</div>
+<p class="note" id="optionWarning">Option-chain based contract suggestion only. Premium, expiry, lot size and risk must be rechecked before trading. Broker orders remain disabled.</p>
+</div></section>
 <section class="section"><h2 class="sectitle">▣ PAPER DEMO TRADING</h2><div class="panel">
 <div class="journalform">
 <div class="field"><label>OPTION SIDE</label><select id="demoSide"><option value="CE">CE (Bullish idea)</option><option value="PE">PE (Bearish idea)</option></select></div>
@@ -239,7 +253,23 @@ async function loadAdvanced(){
   el('advReasons').textContent=(d.bull_reasons||[]).length?'Bull: '+d.bull_reasons.join(', '):'';
   if((d.bear_reasons||[]).length)el('advReasons').textContent+=' | Bear: '+d.bear_reasons.join(', ');
   if(d.signal==='WAIT')el('advReasons').textContent+=' | '+(d.reason||'Waiting for confirmation');
+  await loadOptionRecommendation(sym,d.signal==='BUY CE'?'CE':d.signal==='BUY PE'?'PE':'');
  }catch(e){el('advReason').textContent='Advanced algorithm temporarily unavailable'}
+}
+
+async function loadOptionRecommendation(sym,side){
+ const ids=['optionContract','optionReason','optionExpiry','optionStrike','optionPremium','optionBidAsk','optionDelta','optionSpread','optionVolume','optionOI'];
+ if(!side){el(ids[0]).textContent='WAIT';el(ids[1]).textContent='CE/PE signal இன்னும் உறுதியாகவில்லை.';for(const id of ids.slice(2))el(id).textContent='—';el('optionWarning').textContent='No option selected. Confirmation இல்லாமல் trade வேண்டாம்.';return}
+ try{
+  const r=await fetch('/api/fyers/options?symbol='+encodeURIComponent(sym)+'&side='+side,{cache:'no-store'}),d=await r.json();
+  if(!d.ok||!d.contract){el('optionContract').textContent='WAIT';el('optionReason').textContent=d.reason||d.error||'Liquid contract not found';el('optionExpiry').textContent=d.expiry||'—';for(const id of ids.slice(3))el(id).textContent='—';el('optionWarning').textContent=d.reason||'No contract passed liquidity filters. Do not force a trade.';return}
+  el('optionContract').textContent=d.contract;el('optionReason').textContent=d.selection||'FYERS option chain';
+  el('optionExpiry').textContent=d.expiry||'Nearest expiry';el('optionStrike').textContent=String(d.strike)+' '+d.side;
+  el('optionPremium').textContent='₹'+Number(d.premium_ltp).toFixed(2);el('optionBidAsk').textContent='Bid ₹'+d.bid+' / Ask ₹'+d.ask;
+  el('optionDelta').textContent=d.delta;el('optionSpread').textContent=d.spread_pct+'%';
+  el('optionVolume').textContent=Number(d.volume).toLocaleString('en-IN');el('optionOI').textContent=Number(d.open_interest).toLocaleString('en-IN');
+  el('optionWarning').textContent=d.warning||'Suggestion only; no broker order sent.';
+ }catch(e){el('optionContract').textContent='WAIT';el('optionReason').textContent='Option-chain temporarily unavailable.'}
 }
 loadAnalysis=async function(){await oldLoadAnalysis();overlayIndicators();updateTechnical();await loadAdvanced()};
 
