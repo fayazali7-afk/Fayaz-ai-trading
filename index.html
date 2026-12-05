@@ -87,8 +87,15 @@ body{background:radial-gradient(ellipse at 50% -10%,#303030 0,transparent 42%),l
 <div class="analysis">
 <div class="signal"><small>ALGORITHM SIGNAL</small><strong id="advSignal">WAIT</strong><em id="advReason">Waiting for confirmed candles</em></div>
 <div class="signal"><small>CONFIDENCE SCORE</small><strong id="advScore">— / 100</strong><em id="advTrend">Trend not confirmed</em></div>
-<div class="signal"><small>FAYAZ AI LINK</small><strong id="fayazAiState">RULE ENGINE</strong><em id="fayazAiText">Independent model connection pending</em></div>
+<div class="signal"><small>FAYAZ AI LINK</small><strong id="fayazAiState">CORE ONLINE</strong><em id="fayazAiText">Rule engine + trainable ML module</em></div>
 </div>
+<div class="riskgrid" style="margin-top:10px">
+<div class="risk"><small>ML MODEL</small><b id="mlModelStatus">NOT TRAINED</b></div>
+<div class="risk"><small>ML PREDICTION</small><b id="mlPrediction">WAIT</b></div>
+<div class="risk"><small>HOLDOUT ACCURACY</small><b id="mlAccuracy">—</b></div>
+</div>
+<div class="connect"><button class="tradebtn" id="trainMlBtn">TRAIN FAYAZ AI MODEL</button></div>
+<p class="note" id="mlTrainStatus">FYERS login செய்து historical candles கிடைத்த பிறகு model training தொடங்கலாம். Holdout metrics மட்டும்; profit guarantee அல்ல. Model file இப்போது temporary server storage-ல் இருக்கும்.</p>
 <div class="riskgrid" style="margin-top:10px">
 <div class="risk"><small>ENTRY (INDEX REF)</small><b id="advEntry">—</b></div>
 <div class="risk"><small>STOP LOSS (INDEX REF)</small><b id="advSL">—</b></div>
@@ -237,6 +244,10 @@ async function loadAdvanced(){
   const d=await r.json(),a=await ai.json();
   el('fayazAiState').textContent=a.ready?'CORE ONLINE':'OFFLINE';
   el('fayazAiText').textContent=a.message||'FAYAZ AI Core status unavailable';
+  const ml=d.ml_prediction||{};
+  el('mlModelStatus').textContent=ml.available?'TRAINED':'NOT TRAINED';
+  el('mlPrediction').textContent=ml.available?(ml.prediction+' · '+Math.round(Math.max(...Object.values(ml.probabilities))*100)+'%'):'WAIT';
+  el('mlAccuracy').textContent=ml.available?(Number(ml.test_accuracy*100).toFixed(1)+'%'):'—';
   if(!d.ok){el('advSignal').textContent=d.signal||'WAIT';el('advReason').textContent=d.reason||d.error||'FYERS login required';return}
   el('advSignal').textContent=d.signal||'WAIT';
   el('advScore').textContent=(d.score??0)+' / 100';
@@ -272,6 +283,22 @@ async function loadOptionRecommendation(sym,side){
  }catch(e){el('optionContract').textContent='WAIT';el('optionReason').textContent='Option-chain temporarily unavailable.'}
 }
 loadAnalysis=async function(){await oldLoadAnalysis();overlayIndicators();updateTechnical();await loadAdvanced()};
+
+el('trainMlBtn').onclick=async()=>{
+ const b=el('trainMlBtn');b.disabled=true;b.textContent='TRAINING...';
+ el('mlTrainStatus').textContent='FYERS historical candles எடுக்கப்பட்டு chronological train/test validation நடக்கிறது. தயவுசெய்து காத்திருக்கவும்.';
+ try{
+  const r=await fetch('/api/fayaz-ai/train?symbol='+encodeURIComponent(el('marketSelect').value),{method:'POST',cache:'no-store'});
+  const d=await r.json();
+  if(!d.ok)throw new Error(d.error||'Training failed');
+  const m=d.metrics||{};
+  el('mlModelStatus').textContent='TRAINED · '+m.train_samples+' ROWS';
+  el('mlAccuracy').textContent=(Number(m.test_accuracy*100).toFixed(1)+'%');
+  el('mlTrainStatus').textContent='Training complete. Test rows: '+m.test_samples+' · Balanced accuracy: '+(Number(m.balanced_accuracy*100).toFixed(1))+'% · These are historical holdout results, not future returns. Model file may reset when free server restarts.';
+  await loadAdvanced();
+ }catch(e){el('mlTrainStatus').textContent='Training: '+e.message}
+ finally{b.disabled=false;b.textContent='TRAIN FAYAZ AI MODEL'}
+};
 
 el('demoBuy').onclick=()=>{if(demoOpen){el('demoStatus').textContent='ஒரு open demo position ஏற்கனவே உள்ளது. முதலில் Exit செய்யவும்.';return}let entry=Number(el('demoEntry').value),qty=Number(el('demoQty').value);if(!(entry>0&&qty>0)){el('demoStatus').textContent='Entry premium மற்றும் quantity சரியாக உள்ளிடவும்.';return}demoOpen={side:el('demoSide').value,entry,qty};el('demoPosition').textContent=demoOpen.side+' · '+qty+' units';el('demoValue').textContent=fmt(entry*qty);el('demoStatus').textContent='Paper position opened. Exit premium உள்ளிட்டு EXIT TRADE அழுத்தவும்.'};
 el('demoExitBtn').onclick=()=>{if(!demoOpen){el('demoStatus').textContent='Open demo position இல்லை.';return}let exit=Number(el('demoExit').value);if(!(exit>=0)){el('demoStatus').textContent='Exit premium உள்ளிடவும்.';return}demoLastPnl=(exit-demoOpen.entry)*demoOpen.qty;el('demoPnl').textContent=fmt(demoLastPnl);el('demoPnl').className=demoLastPnl>=0?'green':'red';el('demoStatus').textContent='Demo closed: '+demoOpen.side+' · Net P&L before charges '+fmt(demoLastPnl);demoOpen=null;el('demoPosition').textContent='NONE';el('demoValue').textContent='₹0.00'};
