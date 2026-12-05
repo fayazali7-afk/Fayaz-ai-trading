@@ -163,7 +163,7 @@ def fyers_candles():
         return jsonify({"ok": False, "error": "FYERS login required"}), 401
     symbol = request.args.get("symbol", SYMBOLS[0])
     resolution = request.args.get("resolution", "5")
-    if symbol not in SYMBOLS or resolution not in ("5", "15", "D"):
+    if symbol not in SYMBOLS or resolution not in ("1", "5", "15", "D"):
         return jsonify({"ok": False, "error": "Unsupported symbol or timeframe"}), 400
     try:
         bars = history(symbol, resolution, 12 * 24 * 60 if resolution != "D" else 15 * 24 * 60)
