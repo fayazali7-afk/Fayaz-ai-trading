@@ -121,7 +121,7 @@ def train(rows, horizon=3, threshold=0.0005, epochs=320, symbol=None):
     tmp=path+".tmp"
     with open(tmp,"w",encoding="utf-8") as f: json.dump(model,f)
     os.replace(tmp,path)
-    return {k:model[k] for k in ("version","train_samples","test_samples","class_counts","test_class_counts","actual_test_class_counts","test_accuracy","balanced_accuracy","baseline_accuracy","created_at")}
+    return {k:model[k] for k in ("version","train_samples","test_samples","class_counts","test_class_counts","actual_test_class_counts","confusion_matrix","class_metrics","purge_gap_candles","low_edge","test_accuracy","balanced_accuracy","baseline_accuracy","created_at")}
 
 def load_model(symbol=None):
     path=_model_path(symbol)
