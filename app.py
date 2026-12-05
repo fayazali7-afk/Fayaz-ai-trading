@@ -4,6 +4,7 @@ from urllib.parse import urlencode
 from flask import Flask, jsonify, redirect, request, send_from_directory
 from fyers_apiv3 import fyersModel
 from fyers_apiv3.FyersWebsocket import data_ws
+import fayaz_ml
 
 app = Flask(__name__)
 APP_ID = os.getenv("FYERS_APP_ID", "").strip()
@@ -465,11 +466,17 @@ def fayaz_ai_status():
         "ready": True,
         "mode": "internal_rule_engine_v1",
         "model_type": "explainable_multi_indicator_rules",
-        "trained_ml_model": False,
+        "trained_ml_model": bool(fayaz_ml.load_model()),
+        "ml_model": (lambda m: {"version":m.get("version"),"trained_at":m.get("created_at"),
+            "test_accuracy":m.get("test_accuracy"),"balanced_accuracy":m.get("balanced_accuracy"),
+            "train_samples":m.get("train_samples"),"test_samples":m.get("test_samples")} if m else None)(fayaz_ml.load_model()),
         "analysis_endpoint": "/api/fayaz-ai/analyze",
+        "training_endpoint": "/api/fayaz-ai/train",
+        "model_status_endpoint": "/api/fayaz-ai/model",
+        "model_storage": "ephemeral filesystem unless persistent disk is mounted",
         "market_data_provider": "FYERS",
         "orders_enabled": False,
-        "message": "FAYAZ AI Core v1 API online. Rule-based analysis active; independent ML model training/deployment is a separate pending phase."
+        "message": "FAYAZ AI Core online. Explainable rules plus optional locally trained ML classifier; model training is not a guarantee of predictive performance."
     })
 
 @app.get("/api/fayaz-ai/analyze")
@@ -483,11 +490,13 @@ def fayaz_ai_analyze():
                         "error": "Unsupported symbol", "orders_enabled": False}), 400
     try:
         result = advanced_analysis(symbol)
+        ml_rows = completed(history(symbol, "5", 12 * 24 * 60), 5)
         result.update({
-            "engine": "FAYAZ AI CORE v1",
-            "model_type": "explainable_multi_indicator_rules",
-            "trained_ml_model": False,
-            "data_source": "FYERS historical candles",
+            "engine": "FAYAZ AI CORE v2",
+            "model_type": "rule_engine_plus_optional_logistic_ml",
+            "trained_ml_model": bool(fayaz_ml.load_model()),
+            "ml_prediction": fayaz_ml.predict(ml_rows),
+            "data_source": "FYERS completed historical candles",
             "orders_enabled": False
         })
         return jsonify(result)
@@ -495,6 +504,42 @@ def fayaz_ai_analyze():
         app.logger.exception("FAYAZ AI Core analysis failed")
         return jsonify({"ok": False, "name": "FAYAZ AI CORE", "signal": "WAIT",
                         "error": str(exc)[:250], "orders_enabled": False}), 502
+
+_last_ml_train = 0.0
+
+@app.get("/api/fayaz-ai/model")
+def fayaz_ai_model_status():
+    model = fayaz_ml.load_model()
+    if not model:
+        return jsonify({"ok":True,"trained":False,"model_type":"multinomial_logistic_regression",
+            "reason":"Train the model using authenticated FYERS historical candles.",
+            "storage":"ephemeral unless Render persistent disk is configured","orders_enabled":False})
+    return jsonify({"ok":True,"trained":True,"version":model.get("version"),
+        "created_at":model.get("created_at"),"train_samples":model.get("train_samples"),
+        "test_samples":model.get("test_samples"),"test_accuracy":model.get("test_accuracy"),
+        "balanced_accuracy":model.get("balanced_accuracy"),"class_counts":model.get("class_counts"),
+        "storage":"ephemeral unless Render persistent disk is configured","orders_enabled":False})
+
+@app.post("/api/fayaz-ai/train")
+def fayaz_ai_train():
+    global _last_ml_train
+    if not access_token:
+        return jsonify({"ok":False,"error":"FYERS login required before training","orders_enabled":False}),401
+    if time.time() - _last_ml_train < 300:
+        return jsonify({"ok":False,"error":"Training rate limit: wait 5 minutes before retraining","orders_enabled":False}),429
+    symbol=request.args.get("symbol",SYMBOLS[0])
+    if symbol not in SYMBOLS:
+        return jsonify({"ok":False,"error":"Unsupported symbol","orders_enabled":False}),400
+    _last_ml_train=time.time()
+    try:
+        rows=completed(history(symbol,"5",30*24*60),5)
+        metrics=fayaz_ml.train(rows)
+        return jsonify({"ok":True,"trained":True,"symbol":symbol,"model_type":"multinomial_logistic_regression",
+            "metrics":metrics,"validation":"chronological holdout; not a live-profit guarantee",
+            "storage":"ephemeral unless Render persistent disk is configured","orders_enabled":False})
+    except Exception as exc:
+        app.logger.exception("FAYAZ ML training failed")
+        return jsonify({"ok":False,"trained":False,"error":str(exc)[:250],"orders_enabled":False}),502
 
 @app.get("/api/status")
 def api_status():
