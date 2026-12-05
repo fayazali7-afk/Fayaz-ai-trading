@@ -360,7 +360,7 @@ async function loadOptionPremiumChart(side,contract,ask){
 async function loadOptionRecommendation(sym,side){
  const clearSide=s=>{
   const p=s.toLowerCase();
-  ['Contract','Premium','ExpiryStrike','BidAsk','Delta','Spread','Volume','OI','IV'].forEach(k=>{const n=el(p+k);if(n)n.textContent=k==='Contract'?'WAIT FOR DATA':'—'});
+  ['Contract','Premium','ExpiryStrike','BidAsk','Delta','Spread','Volume','OI','IV'].forEach(k=>{const n=el(p+k);if(n)n.textContent=k==='Contract'?'NO ELIGIBLE CONTRACT':'—'});
   el(p+'State').textContent='WAIT · no qualifying contract';
   el('use'+s).disabled=true;
  };
