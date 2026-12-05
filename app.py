@@ -1,5 +1,5 @@
-import os, secrets, threading
-from datetime import datetime, timezone
+import os, secrets, threading, time
+from datetime import datetime, timedelta, timezone
 from urllib.parse import urlencode
 from flask import Flask, jsonify, redirect, request, send_from_directory
 from fyers_apiv3 import fyersModel
@@ -21,6 +21,11 @@ socket_status = {"connected": False, "message": "FYERS login required", "last_er
 def now():
     return datetime.now(timezone.utc).isoformat()
 
+def fyers_client():
+    if not (APP_ID and access_token):
+        raise RuntimeError("FYERS login required")
+    return fyersModel.FyersModel(client_id=APP_ID, is_async=False, token=access_token, log_path="")
+
 def on_message(msg):
     if not isinstance(msg, dict) or msg.get("type") not in ("if", "sf"):
         return
@@ -32,7 +37,11 @@ def on_message(msg):
     if symbol not in SYMBOLS or ltp <= 0:
         return
     with lock:
-        ticks[symbol] = {"symbol": symbol, "ltp": ltp, "received_at": now(), "source": "FYERS Data Socket"}
+        ticks[symbol] = {"symbol": symbol, "ltp": ltp, "received_at": now(),
+                         "source": "FYERS Data Socket", "change": msg.get("ch"),
+                         "change_pct": msg.get("chp"), "open": msg.get("open_price"),
+                         "high": msg.get("high_price"), "low": msg.get("low_price"),
+                         "prev_close": msg.get("prev_close_price"), "volume": msg.get("vol_traded_today")}
 
 def on_error(msg):
     with lock:
@@ -44,7 +53,7 @@ def on_close(msg):
 
 def on_connect():
     with lock:
-        socket_status.update(connected=True, message="Connected; subscribing to indices", last_error=None)
+        socket_status.update(connected=True, message="Socket connected; subscribing to indices", last_error=None)
     socket.subscribe(symbols=SYMBOLS, data_type="SymbolUpdate")
     socket.keep_running()
 
@@ -62,6 +71,28 @@ def start_socket(token):
         on_error=on_error, on_message=on_message
     )
     threading.Thread(target=socket.connect, daemon=True).start()
+
+def history(symbol, resolution, minutes_back):
+    client = fyers_client()
+    end = int(time.time()) - (int(resolution) * 60 if str(resolution).isdigit() else 86400)
+    start = end - minutes_back * 60
+    payload = {"symbol": symbol, "resolution": str(resolution), "date_format": "0",
+               "range_from": str(start), "range_to": str(end), "cont_flag": "1"}
+    result = client.history(data=payload)
+    if not isinstance(result, dict) or result.get("s") != "ok":
+        raise RuntimeError((result or {}).get("message", "FYERS history request failed"))
+    return result.get("candles", [])
+
+def ema(values, period=20):
+    if len(values) < period:
+        return None
+    k = 2 / (period + 1)
+    value = sum(values[:period]) / period
+    out = [None] * (period - 1) + [value]
+    for item in values[period:]:
+        value = item * k + value * (1 - k)
+        out.append(value)
+    return out
 
 @app.get("/")
 def home():
@@ -88,11 +119,8 @@ def fyers_callback():
     if not code or not oauth_state or not secrets.compare_digest(state, oauth_state):
         return jsonify({"ok": False, "error": "Missing auth_code or OAuth state mismatch. Start again at /fyers/login."}), 400
     try:
-        session = fyersModel.SessionModel(
-            client_id=APP_ID, secret_key=APP_SECRET,
-            redirect_uri=REDIRECT_URI, response_type="code",
-            grant_type="authorization_code"
-        )
+        session = fyersModel.SessionModel(client_id=APP_ID, secret_key=APP_SECRET,
+            redirect_uri=REDIRECT_URI, response_type="code", grant_type="authorization_code")
         session.set_token(code)
         result = session.generate_token()
         if not isinstance(result, dict) or result.get("s") != "ok" or not result.get("access_token"):
@@ -101,6 +129,7 @@ def fyers_callback():
         access_token = result["access_token"]
         oauth_state = None
         with lock:
+            ticks.clear()
             socket_status.update(connected=False, message="Token received; starting live data socket", last_error=None)
         start_socket(access_token)
         return redirect("/?fyers=login_success")
@@ -118,19 +147,78 @@ def fyers_status():
                 fresh = (datetime.now(timezone.utc) - datetime.fromisoformat(last)).total_seconds() < 20
             except Exception:
                 pass
-        return jsonify({
-            "provider": "FYERS", "configured": bool(APP_ID and APP_SECRET and REDIRECT_URI),
-            "authenticated": bool(access_token), "connected": socket_status["connected"],
-            "live": fresh, "message": socket_status["message"],
-            "last_tick_at": last, "last_error": socket_status["last_error"],
-            "symbols": SYMBOLS, "orders_enabled": False
-        })
+        return jsonify({"provider": "FYERS", "configured": bool(APP_ID and APP_SECRET and REDIRECT_URI),
+            "authenticated": bool(access_token), "connected": socket_status["connected"], "live": fresh,
+            "message": socket_status["message"], "last_tick_at": last, "last_error": socket_status["last_error"],
+            "symbols": SYMBOLS, "orders_enabled": False})
 
 @app.get("/api/fyers/quotes")
 def fyers_quotes():
     with lock:
-        return jsonify({"quotes": dict(ticks), "status": dict(socket_status),
-                        "server_time": now(), "orders_enabled": False})
+        return jsonify({"quotes": dict(ticks), "status": dict(socket_status), "server_time": now(), "orders_enabled": False})
+
+@app.get("/api/fyers/candles")
+def fyers_candles():
+    if not access_token:
+        return jsonify({"ok": False, "error": "FYERS login required"}), 401
+    symbol = request.args.get("symbol", SYMBOLS[0])
+    resolution = request.args.get("resolution", "5")
+    if symbol not in SYMBOLS or resolution not in ("5", "15", "D"):
+        return jsonify({"ok": False, "error": "Unsupported symbol or timeframe"}), 400
+    try:
+        bars = history(symbol, resolution, 12 * 24 * 60 if resolution != "D" else 15 * 24 * 60)
+        return jsonify({"ok": True, "symbol": symbol, "resolution": resolution,
+                        "candles": bars[-300:], "source": "FYERS historical market data"})
+    except Exception as exc:
+        app.logger.exception("FYERS candles failed")
+        return jsonify({"ok": False, "error": str(exc)[:250]}), 502
+
+@app.get("/api/fyers/strategy")
+def fyers_strategy():
+    if not access_token:
+        return jsonify({"ok": False, "signal": "WAIT", "reason": "FYERS login required"}), 401
+    symbol = request.args.get("symbol", SYMBOLS[0])
+    if symbol not in SYMBOLS:
+        return jsonify({"ok": False, "signal": "WAIT", "reason": "Unsupported symbol"}), 400
+    try:
+        five = history(symbol, "5", 12 * 24 * 60)
+        fifteen = history(symbol, "15", 12 * 24 * 60)
+        daily = history(symbol, "D", 15 * 24 * 60)
+        if len(five) < 22 or len(fifteen) < 22 or len(daily) < 2:
+            return jsonify({"ok": True, "signal": "WAIT", "reason": "Not enough completed candles yet",
+                            "orders_enabled": False})
+        # FYERS candles: [epoch, open, high, low, close, volume]
+        closes5 = [float(x[4]) for x in five]
+        closes15 = [float(x[4]) for x in fifteen]
+        e5, e15 = ema(closes5), ema(closes15)
+        if not e5 or not e15 or e5[-1] is None or e15[-1] is None:
+            return jsonify({"ok": True, "signal": "WAIT", "reason": "EMA20 history incomplete", "orders_enabled": False})
+        prev_day = daily[-2]
+        dh, dl, dc = float(prev_day[2]), float(prev_day[3]), float(prev_day[4])
+        pivot = (dh + dl + dc) / 3
+        bc = (dh + dl) / 2
+        tc = 2 * pivot - bc
+        lower, upper = min(bc, tc), max(bc, tc)
+        last, prior = five[-1], five[-2]
+        c, pc = float(last[4]), float(prior[4])
+        trend_up = closes15[-1] > e15[-1] and e15[-1] > e15[-2]
+        trend_down = closes15[-1] < e15[-1] and e15[-1] < e15[-2]
+        signal, reason, sl, target = "WAIT", "CPR breakout + EMA20 + 15m trend confirmation not aligned", None, None
+        if pc <= upper and c > upper and c > e5[-1] and trend_up:
+            signal, reason = "BUY CE", "5m CPR upper breakout + EMA20; 15m EMA20 trend bullish"
+            sl = float(last[3]); target = c + (c - sl) * 1.5
+        elif pc >= lower and c < lower and c < e5[-1] and trend_down:
+            signal, reason = "BUY PE", "5m CPR lower breakdown + EMA20; 15m EMA20 trend bearish"
+            sl = float(last[2]); target = c - (sl - c) * 1.5
+        return jsonify({"ok": True, "symbol": symbol, "signal": signal, "reason": reason,
+            "last_close": c, "ema20_5m": round(e5[-1], 2), "ema20_15m": round(e15[-1], 2),
+            "cpr": {"pivot": round(pivot, 2), "lower": round(lower, 2), "upper": round(upper, 2)},
+            "stop_loss_reference": round(sl, 2) if sl is not None else None,
+            "target_1_5r_reference": round(target, 2) if target is not None else None,
+            "candle_time": int(last[0]), "orders_enabled": False})
+    except Exception as exc:
+        app.logger.exception("FYERS strategy calculation failed")
+        return jsonify({"ok": False, "signal": "WAIT", "reason": str(exc)[:250], "orders_enabled": False}), 502
 
 @app.get("/api/status")
 def api_status():
