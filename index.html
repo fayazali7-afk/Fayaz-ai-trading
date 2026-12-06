@@ -1202,4 +1202,50 @@ html body .tradebtn *, html body .btn * {
 }
 </style>
 
+
+<style id="fayaz-force-non-yellow-v3">
+/* Highest-priority text reset: defeat older gold gradients and Android WebView text-fill */
+html body *:not(#fayaz-force-non-yellow-v3),
+html body *:not(#fayaz-force-non-yellow-v3)::before,
+html body *:not(#fayaz-force-non-yellow-v3)::after {
+  color: #dce8f5 !important;
+  -webkit-text-fill-color: #dce8f5 !important;
+  background-image: none !important;
+  background-clip: border-box !important;
+  -webkit-background-clip: border-box !important;
+  text-shadow: none !important;
+  -webkit-text-stroke: 0 transparent !important;
+}
+/* Headings and section labels */
+html body h1, html body h2, html body h3,
+html body .eyebrow, html body .herohead, html body .sectitle,
+html body .compact-module > summary, html body .field label,
+html body .signal small, html body .risk small, html body .metric small,
+html body .stratitem small, html body .stamp {
+  color: #66ddf5 !important;
+  -webkit-text-fill-color: #66ddf5 !important;
+}
+/* Keep functional market colors */
+html body .green, html body .status.live,
+html body .ce .optionprice, html body .ce .optiontop > b {
+  color: #20d6a1 !important;
+  -webkit-text-fill-color: #20d6a1 !important;
+}
+html body .red, html body #feedState,
+html body .pe .optionprice, html body .pe .optiontop > b {
+  color: #ff6684 !important;
+  -webkit-text-fill-color: #ff6684 !important;
+}
+html body .tradebtn, html body .btn,
+html body .tradebtn *, html body .btn * {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+html body .price, html body .metric strong, html body .risk b,
+html body .stratitem b, html body .signal strong, html body .optioncontract {
+  color: #f5f8ff !important;
+  -webkit-text-fill-color: #f5f8ff !important;
+}
+</style>
+
 </body></html>
