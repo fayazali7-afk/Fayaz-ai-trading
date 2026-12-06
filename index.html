@@ -1303,4 +1303,71 @@ html body .tradebtn *, html body .btn * {
 }
 </style>
 
+
+<style id="fayaz-final-app-font-lock">
+/* App typography lock: Inter for English, Noto Sans Tamil for Tamil; never inherit device theme font */
+html,html body,html body *:not(svg):not(path):not(canvas) {
+  font-family: "Inter","Noto Sans Tamil",Arial,sans-serif !important;
+  font-style: normal !important;
+  font-variant: normal !important;
+  letter-spacing: normal !important;
+  text-shadow: none !important;
+  -webkit-text-stroke: 0 transparent !important;
+  -webkit-text-fill-color: #DCE8F5 !important;
+  background-clip: border-box !important;
+  -webkit-background-clip: border-box !important;
+}
+html body h1,html body h2,html body h3,
+html body .eyebrow,html body .herohead,html body .sectitle,
+html body .compact-module>summary,html body .field label,
+html body .signal small,html body .risk small,html body .metric small,
+html body .stratitem small,html body .stamp {
+  color:#65D9F2 !important;
+  -webkit-text-fill-color:#65D9F2 !important;
+}
+html body .price,html body .metric strong,html body .risk b,
+html body .stratitem b,html body .signal strong,html body .optioncontract {
+  color:#F4F8FF !important;-webkit-text-fill-color:#F4F8FF !important;
+}
+html body .green,html body .status.live,html body .ce .optionprice,
+html body .ce .optiontop>b {color:#20D6A1!important;-webkit-text-fill-color:#20D6A1!important}
+html body .red,html body #feedState,html body .pe .optionprice,
+html body .pe .optiontop>b {color:#FF6684!important;-webkit-text-fill-color:#FF6684!important}
+html body .tradebtn,html body .btn,html body .tradebtn *,
+html body .btn * {color:#FFFFFF!important;-webkit-text-fill-color:#FFFFFF!important}
+</style>
+<script id="fayaz-font-lock-runtime">
+(function(){
+  const apply = (root) => {
+    const nodes = [];
+    if (root && root.nodeType === 1) nodes.push(root);
+    if (root && root.querySelectorAll) nodes.push(...root.querySelectorAll('*'));
+    for (const el of nodes) {
+      if (el.closest && el.closest('svg')) continue;
+      el.style.setProperty('font-family','"Inter","Noto Sans Tamil",Arial,sans-serif','important');
+      el.style.setProperty('font-style','normal','important');
+      el.style.setProperty('text-shadow','none','important');
+      el.style.setProperty('-webkit-text-stroke','0 transparent','important');
+      el.style.setProperty('background-clip','border-box','important');
+      el.style.setProperty('-webkit-background-clip','border-box','important');
+      let color='#DCE8F5';
+      if (el.closest && el.closest('.tradebtn,.btn')) color='#FFFFFF';
+      else if (el.matches && el.matches('.eyebrow,.herohead,.sectitle,.compact-module>summary,.field label,.signal small,.risk small,.metric small,.stratitem small,.stamp')) color='#65D9F2';
+      else if (el.matches && el.matches('.price,.metric strong,.risk b,.stratitem b,.signal strong,.optioncontract')) color='#F4F8FF';
+      else if (el.matches && el.matches('.green,.status.live,.ce .optionprice,.ce .optiontop>b')) color='#20D6A1';
+      else if (el.matches && el.matches('.red,#feedState,.pe .optionprice,.pe .optiontop>b')) color='#FF6684';
+      el.style.setProperty('color',color,'important');
+      el.style.setProperty('-webkit-text-fill-color',color,'important');
+    }
+  };
+  const start=()=> {
+    apply(document.documentElement);
+    const observer=new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(node=>apply(node))));
+    observer.observe(document.body,{childList:true,subtree:true});
+    if(document.fonts && document.fonts.ready) document.fonts.ready.then(()=>apply(document.documentElement));
+  };
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start,{once:true}); else start();
+})();
+</script>
+
 </body></html>
