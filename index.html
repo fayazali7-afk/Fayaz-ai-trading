@@ -6,7 +6,7 @@
 <title>FAYAZ PRO | AI Trading Dashboard</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Tamil:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Orbitron:wght@500;600;700;800&family=Noto+Sans+Tamil:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#171717;--panel:#202020;--panel2:#292929;--line:#3b3b3b;--cyan:#39C95A;--blue:#39C95A;--green:#39C95A;--red:#A31C1B;--gold:#d9d9d9;--muted:#b6b6b6;--white:#f5f5f5}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 0%,#092b58 0,transparent 38%),linear-gradient(180deg,#030817,#07152c 55%,#030817);color:var(--white);font-family:system-ui,-apple-system,"Noto Sans Tamil",sans-serif}
@@ -1388,38 +1388,75 @@ html body .pe .optiontop>b {color:#FF6684!important;-webkit-text-fill-color:#FF6
 html body .tradebtn,html body .btn,html body .tradebtn *,
 html body .btn * {color:#FFFFFF!important;-webkit-text-fill-color:#FFFFFF!important}
 </style>
-<script id="fayaz-font-lock-runtime">
-(function(){
-  const apply = (root) => {
-    const nodes = [];
-    if (root && root.nodeType === 1) nodes.push(root);
-    if (root && root.querySelectorAll) nodes.push(...root.querySelectorAll('*'));
-    for (const el of nodes) {
-      if (el.closest && el.closest('svg')) continue;
-      el.style.setProperty('font-family','"Inter","Noto Sans Tamil",Arial,sans-serif','important');
-      el.style.setProperty('font-style','normal','important');
-      el.style.setProperty('text-shadow','none','important');
-      el.style.setProperty('-webkit-text-stroke','0 transparent','important');
-      el.style.setProperty('background-clip','border-box','important');
-      el.style.setProperty('-webkit-background-clip','border-box','important');
-      let color='#DCE8F5';
-      if (el.closest && el.closest('.tradebtn,.btn')) color='#FFFFFF';
-      else if (el.matches && el.matches('.eyebrow,.herohead,.sectitle,.compact-module>summary,.field label,.signal small,.risk small,.metric small,.stratitem small,.stamp')) color='#65D9F2';
-      else if (el.matches && el.matches('.price,.metric strong,.risk b,.stratitem b,.signal strong,.optioncontract')) color='#F4F8FF';
-      else if (el.matches && el.matches('.green,.status.live,.ce .optionprice,.ce .optiontop>b')) color='#20D6A1';
-      else if (el.matches && el.matches('.red,#feedState,.pe .optionprice,.pe .optiontop>b')) color='#FF6684';
-      el.style.setProperty('color',color,'important');
-      el.style.setProperty('-webkit-text-fill-color',color,'important');
-    }
-  };
-  const start=()=> {
-    apply(document.documentElement);
-    const observer=new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(node=>apply(node))));
-    observer.observe(document.body,{childList:true,subtree:true});
-    if(document.fonts && document.fonts.ready) document.fonts.ready.then(()=>apply(document.documentElement));
-  };
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start,{once:true}); else start();
-})();
-</script>
 
-</body></html>
+<style id="fayaz-cyberpunk-theme-v1">
+:root{
+ --bg:#050b18;--panel:#091426;--panel2:#101b31;--line:#263b59;
+ --cyan:#00e5ff;--blue:#477dff;--purple:#b026ff;
+ --green:#00e676;--red:#ff1744;--muted:#9aabc4;--white:#f5f7ff;
+ color-scheme:dark;
+}
+html,body{background:#050b18!important;color:#f5f7ff!important}
+body{
+ font-family:Inter,"Noto Sans Tamil",Arial,sans-serif!important;
+ background:
+  radial-gradient(ellipse at 8% 12%,#18214c66 0,transparent 32%),
+  radial-gradient(ellipse at 95% 35%,#073d4b66 0,transparent 36%),
+  linear-gradient(180deg,#050b18 0%,#080d1b 58%,#050b18 100%)!important;
+ color:#f5f7ff!important
+}
+body *{font-family:Inter,"Noto Sans Tamil",Arial,sans-serif!important;text-shadow:none!important}
+h1,.herohead,.sectitle,.compact-module>summary,.eyebrow{
+ font-family:Orbitron,Inter,"Noto Sans Tamil",sans-serif!important;
+ letter-spacing:.045em!important;font-weight:700!important
+}
+h1{color:#f5f7ff!important}
+.eyebrow,.herohead,.sectitle,.compact-module>summary,.history th,
+.optionrisk b{color:#00e5ff!important}
+.sub,.stamp,.note,.change,.signal em,.footer{color:#a8b7cc!important}
+.topbar{background:#050b18f5!important;border-bottom:1px solid #263b59!important;box-shadow:0 8px 28px #0008!important}
+.logo{background:linear-gradient(140deg,#00e5ff,#477dff 52%,#b026ff)!important;color:#050b18!important;box-shadow:0 0 22px #00e5ff55!important}
+.status{background:#101b31!important;border:1px solid #b026ff88!important;color:#dce6f5!important}
+.status.live{border-color:#00e676!important;background:#062a24!important;color:#00e676!important}
+.hero,.panel,.signal,.compact-module{
+ border:1px solid #294263!important;
+ background:linear-gradient(145deg,#101b31 0%,#091426 68%,#071522 100%)!important;
+ box-shadow:0 10px 28px #0005,inset 0 1px #ffffff0a!important
+}
+.hero{border-color:#00e5ff77!important;box-shadow:0 0 22px #00e5ff12,0 12px 30px #0006!important}
+.chartbox{background:#061321!important;border:1px solid #28506c!important}
+.chartnote{color:#c0cee0!important}
+.signal,.metric,.risk,.stratitem,.optioncard,.optionstats>div{
+ background:linear-gradient(145deg,#0c1b2e,#091322)!important;border-color:#2b4562!important
+}
+.metric small,.risk small,.stratitem small,.signal small,.field label{color:#00cde8!important}
+.price,.metric strong,.risk b,.stratitem b,.signal strong,.optioncontract{color:#f5f7ff!important}
+.green,.status.live,.ce .optionprice,.ce .optiontop>b{color:#00e676!important}
+.red,#feedState,.pe .optionprice,.pe .optiontop>b{color:#ff6684!important}
+.gold,.disclaimer,.disclaimer strong{color:#dce6f5!important}
+.tradebtn:not(.sell),.btn.primary,#fayazAlgoStudio button.primary,#fayazStrategyLab .labrun{
+ background:linear-gradient(110deg,#087fce,#00b8d4)!important;border:1px solid #00e5ff!important;color:#fff!important;
+ box-shadow:0 0 18px #00e5ff22!important
+}
+.tradebtn.sell{background:linear-gradient(110deg,#b20d3b,#ff1744)!important;border:1px solid #ff6684!important;color:#fff!important}
+.tradebtn,.btn,.tradebtn *, .btn *{color:#fff!important}
+.field input,.field select,.marketrow select,#fayazStrategyLab select,#fayazStrategyLab input{
+ background:#061321!important;color:#f5f7ff!important;border:1px solid #35516f!important
+}
+.field input:focus,.field select:focus,.marketrow select:focus{outline:2px solid #00e5ff88!important;border-color:#00e5ff!important}
+.compact-module>summary{background:linear-gradient(100deg,#111d35,#0a1b2b)!important}
+.compact-module>summary:after{color:#b026ff!important}
+.compact-module[open]>summary{background:linear-gradient(100deg,#182347,#0b3441)!important;border-bottom-color:#36506e!important}
+.optioncard.ce{border-top:3px solid #00e676!important}
+.optioncard.pe{border-top:3px solid #ff1744!important}
+.optionbadge{background:#101b31!important;border-color:#b026ff88!important;color:#f5f7ff!important}
+.disclaimer{background:linear-gradient(120deg,#25102b,#111b31)!important;border:1px solid #b026ff88!important;color:#dce6f5!important}
+.history th,.history td{border-bottom-color:#263b59!important}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid #00e5ff!important;outline-offset:3px}
+@media(max-width:600px){
+ .hero{border-radius:15px!important}
+ .sectitle{font-size:11px!important}
+ .compact-module>summary{font-size:10px!important}
+}
+</style>
+\n</body></html>
