@@ -985,9 +985,25 @@ html body .footer{color:#91a6c0!important}
 </style>
 
 <style id="fayaz-mobile-font-color-fix">
-/* Typography only: preserve every existing color, background, spacing and component style */
-html body,html body *:not(svg):not(path):not(canvas){
- font-family:"Inter","Noto Sans Tamil",Arial,sans-serif!important;
+/* Force one clean type system across every mobile UI label; do not touch colors or layout */
+html body *,
+html body *::before,
+html body *::after{
+ font-family:"Inter","Noto Sans Tamil",Roboto,Arial,sans-serif!important;
+ font-style:normal!important;
+ font-variant:normal!important;
+ font-weight:500!important;
+ letter-spacing:normal!important;
+ text-transform:none!important;
+ text-shadow:none!important;
+ -webkit-text-stroke:0!important;
+}
+html body h1,html body h2,html body h3,
+html body strong,html body b,html body button,
+html body .price,html body .metric strong,
+html body .signal strong,html body .risk b,
+html body .stratitem b{
+ font-weight:700!important;
 }
 </style>
 </body></html>
