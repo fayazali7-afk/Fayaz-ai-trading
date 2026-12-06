@@ -851,6 +851,77 @@ renderJournal();drawChart();refresh();
 })();
 </script>
 
+
+<style id="fayaz-algo-studio-style">
+#fayazAlgoStudio .algo-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+#fayazAlgoStudio .algo-field{display:flex;flex-direction:column;gap:6px;min-width:0}
+#fayazAlgoStudio .algo-field label{font-size:10px;font-weight:700;color:#a9c6f4}
+#fayazAlgoStudio .algo-field select,#fayazAlgoStudio .algo-field input{width:100%;min-width:0;padding:11px;border-radius:9px;border:1px solid #354963;background:#0b1523;color:#edf3fb;font:inherit}
+#fayazAlgoStudio .algo-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:12px}
+#fayazAlgoStudio button{border:1px solid #45658e;border-radius:9px;padding:12px;background:#172842;color:#edf3fb;font-weight:700}
+#fayazAlgoStudio button.primary{background:linear-gradient(110deg,#477dff,#6698ff);color:#071326;border:0}
+#fayazAlgoStudio .algo-state{padding:11px;margin-top:10px;border-radius:9px;background:#0b1523;border:1px solid #2b3d55;color:#b9c9dd;font-size:12px;line-height:1.55}
+#fayazAlgoStudio .algo-warning{color:#e4d1a9}
+@media(max-width:420px){#fayazAlgoStudio .algo-grid{grid-template-columns:1fr}#fayazAlgoStudio .algo-actions{grid-template-columns:1fr}}
+</style>
+<script id="fayaz-algo-studio">
+(()=>{
+ const main=document.querySelector('main.wrap');
+ if(!main||document.getElementById('fayazAlgoStudio'))return;
+ const details=document.createElement('details');
+ details.id='fayazAlgoStudio';details.className='compact-module';
+ details.innerHTML=`
+ <summary>◈ FAYAZ ALGO STUDIO · NO-CODE STRATEGY BUILDER</summary>
+ <section class="section"><div class="panel">
+  <p class="note">Strategy setup → save configuration → historical backtest. இந்த முதல் version simulation/backtest மட்டுமே; live broker orders அல்லது automatic execution இல்லை.</p>
+  <div class="algo-grid">
+   <div class="algo-field"><label>MARKET</label><select id="faSymbol"><option value="NIFTY50-INDEX">NIFTY 50</option><option value="NIFTYBANK-INDEX">BANK NIFTY</option><option value="SENSEX-INDEX">SENSEX</option></select></div>
+   <div class="algo-field"><label>STRATEGY TEMPLATE</label><select id="faStrategy"><option value="cpr">CPR Breakout + EMA20 + 15m trend</option><option value="vwap">VWAP + EMA9/20 trend</option><option value="orb">Opening Range Breakout</option></select></div>
+   <div class="algo-field"><label>REWARD : RISK</label><select id="faRR"><option value="1.5">1 : 1.5</option><option value="2">1 : 2</option><option value="1">1 : 1</option></select></div>
+   <div class="algo-field"><label>MAX TRADES / DAY</label><select id="faMax"><option value="1">1 trade</option><option value="2">2 trades</option><option value="3">3 trades</option></select></div>
+   <div class="algo-field"><label>MAX RISK / TRADE (₹)</label><input id="faRisk" type="number" min="1" max="100" step="1" value="100"></div>
+   <div class="algo-field"><label>DAILY LOSS LIMIT (₹)</label><input id="faDaily" type="number" min="1" max="600" step="10" value="600"></div>
+   <div class="algo-field"><label>SLIPPAGE (INDEX POINTS / SIDE)</label><input id="faSlip" type="number" min="0" max="10" step=".1" value=".5"></div>
+   <div class="algo-field"><label>BACKTEST DATA WINDOW</label><select id="faWindow"><option value="all">All loaded candles</option><option value="500">Last 500 candles</option><option value="200">Last 200 candles</option></select></div>
+  </div>
+  <div class="algo-actions"><button id="faSave" type="button">SAVE STRATEGY SETUP</button><button id="faBacktest" type="button" class="primary">RUN BACKTEST</button></div>
+  <div id="faState" class="algo-state">Setup not saved yet. Load 5-minute historical candles, then save and run the backtest.</div>
+  <div class="algo-state algo-warning">RISK GATE: ₹100 maximum planned risk per trade and ₹600 daily loss limit are configuration limits only. This screen does not calculate a live option lot size or place orders. Existing paper buttons remain manual placeholders.</div>
+ </div></section>`;
+ const lab=document.getElementById('fayazStrategyLab');
+ if(lab)lab.before(details);else{
+  const option=[...main.querySelectorAll('details.compact-module')].find(x=>(x.textContent||'').includes('LIVE CE / PE OPTION BOARD'));
+  if(option)option.before(details);else main.appendChild(details);
+ }
+ const $=id=>document.getElementById(id);
+ let saved={};
+ try{saved=JSON.parse(localStorage.getItem('fayaz_algo_setup_v1')||'{}')||{}}catch(e){saved={}}
+ for(const id of ['faSymbol','faStrategy','faRR','faMax','faRisk','faDaily','faSlip','faWindow'])if(saved[id]!==undefined&&$(id))$(id).value=String(saved[id]);
+ $('faSave').addEventListener('click',()=>{
+  const risk=Number($('faRisk').value),daily=Number($('faDaily').value),slip=Number($('faSlip').value);
+  if(!Number.isFinite(risk)||risk<1||risk>100||!Number.isFinite(daily)||daily<1||daily>600||!Number.isFinite(slip)||slip<0||slip>10){
+   $('faState').textContent='Invalid risk settings. Per-trade risk must be ₹1–₹100, daily loss limit ₹1–₹600, slippage 0–10 points.';return;
+  }
+  const cfg={};for(const id of ['faSymbol','faStrategy','faRR','faMax','faRisk','faDaily','faSlip','faWindow'])cfg[id]=$(id).value;
+  localStorage.setItem('fayaz_algo_setup_v1',JSON.stringify(cfg));
+  const market=$('faSymbol').selectedOptions[0].textContent;
+  const strategy=$('faStrategy').selectedOptions[0].textContent;
+  $('faState').textContent='SAVED · '+market+' · '+strategy+' · RR 1:'+cfg.faRR+' · max '+cfg.faMax+' trades/day · risk ₹'+risk+'/trade · daily stop ₹'+daily+'. Local browser setup only.';
+ });
+ $('faBacktest').addEventListener('click',()=>{
+  const cfg={};for(const id of ['faSymbol','faStrategy','faRR','faMax','faRisk','faDaily','faSlip','faWindow'])cfg[id]=$(id).value;
+  if(!$('flRun')||!$('flStrategy')){$('faState').textContent='Backtest engine is not available on this page. Reload the app and try again.';return}
+  const marketSelect=$('marketSelect');
+  if(marketSelect){marketSelect.value=cfg.faSymbol;marketSelect.dispatchEvent(new Event('change',{bubbles:true}));}
+  $('flStrategy').value=cfg.faStrategy;$('flRR').value=cfg.faRR;$('flMax').value=cfg.faMax;$('flSlip').value=cfg.faSlip;$('flWindow').value=cfg.faWindow;
+  const lab=document.getElementById('fayazStrategyLab');if(lab)lab.open=true;
+  $('flRun').click();
+  $('faState').textContent='BACKTEST REQUESTED · '+$('faSymbol').selectedOptions[0].textContent+'. See FAYAZ STRATEGY LAB below for actual results. Risk fields are saved settings only; this backtest reports index points, not option-premium P&L.';
+  if(lab)lab.scrollIntoView({behavior:'smooth',block:'start'});
+ });
+})();
+</script>
+
 <style id="fayaz-final-ui-lock">
 /* Final page-level override: load after every app script and legacy style */
 html body,html body *{font-family:Arial,Roboto,sans-serif!important;font-style:normal!important;letter-spacing:0!important;text-shadow:none!important;-webkit-text-stroke:0!important}
