@@ -1248,4 +1248,59 @@ html body .stratitem b, html body .signal strong, html body .optioncontract {
 }
 </style>
 
+
+<style id="fayaz-app-owned-font-palette-v4">
+/* FAYAZ PRO typography is app-owned, not inherited from Android system font */
+html body, html body * {
+  font-family: "Inter", "Noto Sans Tamil", sans-serif !important;
+  text-shadow: none !important;
+  -webkit-text-stroke: 0 !important;
+}
+/* Neutralise old gold/yellow gradient text and inline text-fill styling */
+html body * {
+  color: #D8E4F2 !important;
+  -webkit-text-fill-color: #D8E4F2 !important;
+}
+/* App title, section headings and field labels */
+html body h1, html body h2, html body h3,
+html body .eyebrow, html body .herohead, html body .sectitle,
+html body .compact-module > summary, html body .field label,
+html body .signal small, html body .risk small, html body .metric small,
+html body .stratitem small, html body .stamp, html body .gold,
+html body .disclaimer strong {
+  color: #58D8F5 !important;
+  -webkit-text-fill-color: #58D8F5 !important;
+}
+/* Key prices and account values */
+html body .price, html body .metric strong, html body .risk b,
+html body .stratitem b, html body .signal strong, html body .optioncontract {
+  color: #F4F8FF !important;
+  -webkit-text-fill-color: #F4F8FF !important;
+}
+/* Trading states */
+html body .green, html body .status.live,
+html body .ce .optionprice, html body .ce .optiontop > b {
+  color: #20D6A1 !important;
+  -webkit-text-fill-color: #20D6A1 !important;
+}
+html body .red, html body #feedState,
+html body .pe .optionprice, html body .pe .optiontop > b {
+  color: #FF6684 !important;
+  -webkit-text-fill-color: #FF6684 !important;
+}
+/* Restore clear accessible button fills after old overrides */
+html body .tradebtn:not(.sell), html body .btn.primary,
+html body #fayazAlgoStudio button.primary, html body #fayazStrategyLab .labrun {
+  background: linear-gradient(110deg,#087FCE,#13B8C8) !important;
+}
+html body .tradebtn.sell {
+  background: linear-gradient(110deg,#D92F59,#FF5877) !important;
+}
+html body .tradebtn, html body .btn,
+html body .tradebtn *, html body .btn * {
+  color: #FFFFFF !important;
+  -webkit-text-fill-color: #FFFFFF !important;
+}
+</style>
+
 </body></html>
