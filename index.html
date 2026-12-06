@@ -1666,4 +1666,41 @@ html body .tradebtn.sell {
 }
 </style>
 
+<style id="fayaz-final-text-render-fix-v7">
+/* Fix Android font-gradient leakage: remove gradients from text only, keep panel/button surfaces */
+html body :is(h1,h2,h3,p,small,b,strong,em,label,a,span,summary,button,li,td,th),
+html body :is(h1,h2,h3,p,small,b,strong,em,label,a,span,summary,button,li,td,th)::before,
+html body :is(h1,h2,h3,p,small,b,strong,em,label,a,span,summary,button,li,td,th)::after {
+  background-image:none !important;
+  background-clip:border-box !important;
+  -webkit-background-clip:border-box !important;
+  -webkit-text-stroke:0 transparent !important;
+  text-shadow:none !important;
+}
+html body .metric small,html body .risk small,html body .signal small,
+html body .eyebrow,html body .sub,html body .stamp,
+html body .field label,html body .stratitem small,
+html body .footer,html body .compact-module>summary,
+html body .optionboard-head b,html body .optionrisk b,
+html body .gold,html body #feedState,html body #riskValue,
+html body #brokerState {
+  color:#58DDF5 !important;
+  -webkit-text-fill-color:#58DDF5 !important;
+}
+html body .metric strong,html body .risk b,html body .signal strong,
+html body .stratitem b,html body .price,html body .optioncontract {
+  font-family:Inter,"Noto Sans Tamil",Arial,sans-serif !important;
+  font-size:15px !important;
+  letter-spacing:-.25px !important;
+  color:#F5F8FF !important;
+  -webkit-text-fill-color:#F5F8FF !important;
+  white-space:normal !important;
+  overflow-wrap:normal !important;
+  word-break:normal !important;
+}
+html body .signal{min-width:0}
+html body .signal strong{display:block;line-height:1.25}
+</style>
+
+
 </body></html>
