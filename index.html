@@ -981,4 +981,32 @@ html body .green{color:#24c99a!important}html body .red{color:#ff647c!important}
 html body .footer{color:#91a6c0!important}
 </style>
 
+<style id="fayaz-mobile-font-color-fix">
+/* Mobile typography and text-color correction */
+@media(max-width:700px){
+ html body,html body *:not(svg):not(path):not(canvas){
+  font-family:Roboto,"Noto Sans Tamil",Arial,sans-serif!important;
+  font-style:normal!important;letter-spacing:normal!important;
+  text-shadow:none!important;-webkit-text-stroke:0!important;
+  background-image:none!important;
+  -webkit-text-fill-color:currentColor!important;
+ }
+ html body h1,html body h2,html body .eyebrow,html body .herohead,
+ html body .sectitle,html body .compact-module>summary,
+ html body .signal small,html body .metric small,html body .risk small,
+ html body .stratitem small,html body #fayazAlgoStudio label{
+  color:#9fc5ff!important;font-weight:650!important;
+ }
+ html body .gold,html body .status,html body .change,
+ html body .note,html body .stamp,html body .signal em,
+ html body .footer{color:#b8c8dc!important}
+ html body .price,html body .metric strong,html body .signal strong,
+ html body .risk b,html body .stratitem b,html body .optioncontract,
+ html body .optionprice{color:#f3f7fd!important}
+ html body .tradebtn:not(.sell),html body .btn.primary,
+ html body #fayazAlgoStudio button.primary{color:#ffffff!important}
+ html body .tradebtn.sell{color:#ffffff!important}
+ html body .disclaimer,html body .disclaimer *{color:#f0d4ae!important}
+}
+</style>
 </body></html>
