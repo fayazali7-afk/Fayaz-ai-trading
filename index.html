@@ -1121,4 +1121,31 @@ html body .algo-state,html body .labstatus{
 }
 html body .btn{background:#20203c!important;color:#eaf4ff!important;border-color:#66518d!important}
 </style>
+<style id="fayaz-zero-yellow-final">
+/* HARD OVERRIDE: no yellow/gold text anywhere in the interface */
+html body *:not(svg):not(path):not(canvas):not(.tradebtn):not(.btn),
+html body *:not(svg):not(path):not(canvas):not(.tradebtn):not(.btn)::before,
+html body *:not(svg):not(path):not(canvas):not(.tradebtn):not(.btn)::after{
+ color:#d7e6f8!important;
+ text-shadow:none!important;
+ -webkit-text-stroke:0!important;
+}
+/* Headings and labels: cool cyan; main values: crisp white */
+html body h1,html body h2,html body h3,
+html body .eyebrow,html body .herohead,html body .sectitle,
+html body .compact-module>summary,html body .field label,
+html body .signal small,html body .risk small,html body .metric small,
+html body .stratitem small,html body .stamp{
+ color:#61d9f2!important;
+}
+html body .price,html body .metric strong,html body .risk b,
+html body .stratitem b,html body .signal strong,html body .optioncontract{
+ color:#f5f8ff!important;
+}
+/* State colors remain meaningful */
+html body .green,html body .status.live{color:#20d6a1!important}
+html body .red,html body #feedState{color:#ff6684!important}
+html body .tradebtn,html body .btn{color:#ffffff!important}
+html body .disclaimer,html body .disclaimer *{color:#d7e6f8!important}
+</style>
 </body></html>
