@@ -1730,6 +1730,7 @@ html body .signal strong{display:block;line-height:1.25}
 <script id="fayaz-paper-desk-script">
 (()=>{
  const el=id=>document.getElementById(id);
+ const esc=v=>String(v??'').replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));
  const headers=()=>({'Content-Type':'application/json','X-FAYAZ-PAPER-TOKEN':el('paperToken').value.trim()});
  const say=t=>{el('paperMessage').textContent=t};
  async function refresh(){
@@ -1737,7 +1738,7 @@ html body .signal strong{display:block;line-height:1.25}
    const r=await fetch('/api/paper/trades',{headers:headers()});
    const d=await r.json(); if(!r.ok) throw new Error(d.error||'Paper API error');
    const rows=d.trades||[];
-   el('paperHistory').innerHTML=rows.length?'<table style="width:100%;border-collapse:collapse"><thead><tr><th>ID</th><th>Symbol</th><th>Qty</th><th>Entry</th><th>Status</th><th>P&L</th><th>Action</th></tr></thead><tbody>'+rows.map(t=>'<tr><td>'+String(t.client_order_id)+'</td><td>'+String(t.symbol)+'</td><td>'+t.quantity+'</td><td>'+t.entry_price+'</td><td>'+t.status+'</td><td>'+(t.realized_pnl??'—')+'</td><td>'+(t.status==='OPEN'?'<button type="button" data-close="'+encodeURIComponent(t.client_order_id)+'">Close</button>':'—')+'</td></tr>').join('')+'</tbody></table>':'No paper trades yet.';
+   el('paperHistory').innerHTML=rows.length?'<table style="width:100%;border-collapse:collapse"><thead><tr><th>ID</th><th>Symbol</th><th>Qty</th><th>Entry</th><th>Status</th><th>P&L</th><th>Action</th></tr></thead><tbody>'+rows.map(t=>'<tr><td>'+esc(t.client_order_id)+'</td><td>'+esc(t.symbol)+'</td><td>'+esc(t.quantity)+'</td><td>'+esc(t.entry_price)+'</td><td>'+esc(t.status)+'</td><td>'+esc(t.realized_pnl??'—')+'</td><td>'+(t.status==='OPEN'?'<button type="button" data-close="'+encodeURIComponent(t.client_order_id)+'">Close</button>':'—')+'</td></tr>').join('')+'</tbody></table>':'No paper trades yet.';
    say('PAPER MODE active · '+rows.length+' saved trades · Broker orders OFF.');
   }catch(e){say(e.message)}
  }
