@@ -5,8 +5,10 @@ from flask import Flask, jsonify, redirect, request, send_from_directory
 from fyers_apiv3 import fyersModel
 from fyers_apiv3.FyersWebsocket import data_ws
 import fayaz_ml
+from paper_api import paper_api
 
 app = Flask(__name__)
+app.register_blueprint(paper_api)
 APP_ID = os.getenv("FYERS_APP_ID", "").strip()
 APP_SECRET = os.getenv("FYERS_APP_SECRET", "").strip()
 TRAIN_TOKEN = os.getenv("AI_ENDPOINT_TOKEN", "").strip()
