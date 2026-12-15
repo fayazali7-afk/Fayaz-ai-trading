@@ -1703,4 +1703,58 @@ html body .signal strong{display:block;line-height:1.25}
 </style>
 
 
+ 
+<section id="fayazPaperDesk" class="panel" style="margin:18px 0;padding:16px;border:1px solid #36DDF0;border-radius:14px;background:#091426">
+ <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+  <h2 style="margin:0;color:#58DDF5">FAYAZ PAPER TRADING</h2>
+  <strong style="padding:6px 10px;border-radius:20px;background:#123b34;color:#20D6A1">PAPER MODE · LIVE ORDERS OFF</strong>
+ </div>
+ <p style="font-size:12px;color:#DCE8F5">Simulation only. No broker order is sent. Configure a private FAYAZ_PAPER_TOKEN on the server to unlock this panel.</p>
+ <label style="display:block;margin:10px 0 4px">Paper API token</label>
+ <input id="paperToken" type="password" autocomplete="off" placeholder="Enter server paper token" style="width:100%;padding:10px;border-radius:8px;background:#061321;color:#fff;border:1px solid #35516f">
+ <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;margin-top:12px">
+  <input id="paperSymbol" value="NSE:NIFTY26DEC25000CE" aria-label="NSE option symbol" style="padding:9px">
+  <select id="paperSide" style="padding:9px;background:#061321;color:#fff"><option>CE</option><option>PE</option></select>
+  <input id="paperQty" type="number" min="1" value="10" placeholder="Quantity" style="padding:9px">
+  <input id="paperEntry" type="number" min="0.01" step="0.05" value="10" placeholder="Entry" style="padding:9px">
+  <input id="paperStop" type="number" min="0.01" step="0.05" value="9" placeholder="Stop" style="padding:9px">
+  <input id="paperTarget" type="number" min="0.01" step="0.05" value="12" placeholder="Target" style="padding:9px">
+ </div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+  <button id="paperCreate" class="btn primary" type="button">Create paper trade</button>
+  <button id="paperRefresh" class="btn" type="button">Refresh history</button>
+ </div>
+ <p id="paperMessage" role="status" aria-live="polite" style="font-size:13px;margin:10px 0"></p>
+ <div id="paperHistory" style="overflow-x:auto;font-size:12px"></div>
+</section>
+<script id="fayaz-paper-desk-script">
+(()=>{
+ const el=id=>document.getElementById(id);
+ const esc=v=>String(v??'').replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));
+ const headers=()=>({'Content-Type':'application/json','X-FAYAZ-PAPER-TOKEN':el('paperToken').value.trim()});
+ const say=t=>{el('paperMessage').textContent=t};
+ async function refresh(){
+  try{
+   const r=await fetch('/api/paper/trades',{headers:headers()});
+   const d=await r.json(); if(!r.ok) throw new Error(d.error||'Paper API error');
+   const rows=d.trades||[];
+   el('paperHistory').innerHTML=rows.length?'<table style="width:100%;border-collapse:collapse"><thead><tr><th>ID</th><th>Symbol</th><th>Qty</th><th>Entry</th><th>Status</th><th>P&L</th><th>Action</th></tr></thead><tbody>'+rows.map(t=>'<tr><td>'+esc(t.client_order_id)+'</td><td>'+esc(t.symbol)+'</td><td>'+esc(t.quantity)+'</td><td>'+esc(t.entry_price)+'</td><td>'+esc(t.status)+'</td><td>'+esc(t.realized_pnl??'—')+'</td><td>'+(t.status==='OPEN'?'<button type="button" data-close="'+encodeURIComponent(t.client_order_id)+'">Close</button>':'—')+'</td></tr>').join('')+'</tbody></table>':'No paper trades yet.';
+   say('PAPER MODE active · '+rows.length+' saved trades · Broker orders OFF.');
+  }catch(e){say(e.message)}
+ }
+ el('paperCreate').addEventListener('click',async()=>{
+  const side=el('paperSide').value, symbol=el('paperSymbol').value.trim();
+  if(!symbol.endsWith(side)){say('Symbol suffix and CE/PE selection must match.');return}
+  const payload={client_order_id:'paper-'+Date.now()+'-'+Math.random().toString(36).slice(2,8),symbol,option_type:side,quantity:Number(el('paperQty').value),entry_price:el('paperEntry').value,stop_price:el('paperStop').value,target_price:el('paperTarget').value};
+  try{const r=await fetch('/api/paper/trades',{method:'POST',headers:headers(),body:JSON.stringify(payload)});const d=await r.json();if(!r.ok)throw new Error(d.error||'Unable to create paper trade');say('Paper trade created. No broker order sent.');await refresh()}catch(e){say(e.message)}
+ });
+ el('paperRefresh').addEventListener('click',refresh);
+ el('paperHistory').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-close]');if(!b)return;
+  const exit=prompt('Enter simulated exit price:');if(exit===null)return;
+  try{const id=decodeURIComponent(b.dataset.close);const r=await fetch('/api/paper/trades/'+encodeURIComponent(id)+'/close',{method:'POST',headers:headers(),body:JSON.stringify({exit_price:exit})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Unable to close');say('Paper trade closed and P&L saved.');await refresh()}catch(err){say(err.message)}
+ });
+})();
+</script>
+
 </body></html>

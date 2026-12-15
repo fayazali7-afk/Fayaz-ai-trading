@@ -1,0 +1,25 @@
+name: Order safety unit tests
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [feat/live-order-safety-guardrails]
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install test dependencies
+        run: python -m pip install "Flask>=3.0,<4"
+      - name: Run order safety tests
+        run: python -m unittest discover -s tests -v
