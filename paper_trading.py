@@ -1,7 +1,8 @@
 """SQLite-backed paper trading ledger. This module never connects to a broker."""
 import os
 import sqlite3
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 from decimal import Decimal, InvalidOperation
 
 MAX_RISK_PER_TRADE = Decimal("50")
@@ -54,9 +55,13 @@ def initialize(db_path=None):
 
 def _stats(conn, trade_day):
     row = conn.execute(
-        "SELECT COUNT(*) AS n, COALESCE(SUM(CASE WHEN status='CLOSED' THEN CAST(realized_pnl AS REAL) ELSE 0 END),0) AS pnl "
-        "FROM paper_trades WHERE trade_date=?", (trade_day,)
+        "SELECT COUNT(*) AS n FROM paper_trades WHERE trade_date=?", (trade_day,)
     ).fetchone()
+    pnl_rows = conn.execute(
+        "SELECT realized_pnl FROM paper_trades WHERE trade_date=? AND status='CLOSED'",
+        (trade_day,)
+    ).fetchall()
+    daily_pnl = sum((Decimal(item["realized_pnl"]) for item in pnl_rows), Decimal("0"))
     losses = conn.execute(
         "SELECT realized_pnl FROM paper_trades WHERE status='CLOSED' ORDER BY closed_at DESC, id DESC LIMIT 20"
     ).fetchall()
@@ -66,7 +71,7 @@ def _stats(conn, trade_day):
             streak += 1
         else:
             break
-    return int(row["n"]), Decimal(str(row["pnl"])), streak
+    return int(row["n"]), daily_pnl, streak
 
 
 def create_paper_trade(*, client_order_id, symbol, option_type, quantity,
@@ -74,7 +79,7 @@ def create_paper_trade(*, client_order_id, symbol, option_type, quantity,
                        trade_day=None):
     """Create a simulated OPEN trade after risk checks; no broker API is called."""
     path = initialize(db_path)
-    day = trade_day or date.today().isoformat()
+    day = trade_day or datetime.now(ZoneInfo("Asia/Kolkata")).date().isoformat()
     if not isinstance(client_order_id, str) or not client_order_id.strip():
         raise ValueError("client_order_id is required")
     if not isinstance(symbol, str) or not symbol.startswith("NSE:") or not symbol.endswith(option_type):
