@@ -8,7 +8,6 @@ from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from typing import Iterable
 
-
 MAX_RISK_PER_TRADE = Decimal("50")
 MAX_DAILY_LOSS = Decimal("150")
 MAX_TRADES_PER_DAY = 2
@@ -21,12 +20,12 @@ class OrderDecision:
     reason: str
 
 
-def _money(value, field):
+def _money(value, field, allow_negative=False):
     try:
         result = Decimal(str(value))
     except (InvalidOperation, TypeError, ValueError):
         raise ValueError(f"{field} must be a valid number")
-    if not result.is_finite() or result < 0:
+    if not result.is_finite() or (result < 0 and not allow_negative):
         raise ValueError(f"{field} must be finite and non-negative")
     return result
 
@@ -58,17 +57,18 @@ def validate_option_buy(*, symbol: str, option_type: str, quantity: int,
         return OrderDecision(False, "Valid exchange lot size is required")
     if quantity % lot_size:
         return OrderDecision(False, "Quantity must be an exact multiple of the current lot size")
-    if trades_today >= MAX_TRADES_PER_DAY:
-        return OrderDecision(False, "Daily trade limit reached")
-    if consecutive_losses >= MAX_CONSECUTIVE_LOSSES:
-        return OrderDecision(False, "Trading stopped after two consecutive losses")
+    if not isinstance(trades_today, int) or trades_today < 0 or trades_today >= MAX_TRADES_PER_DAY:
+        return OrderDecision(False, "Daily trade limit reached or invalid trade count")
+    if not isinstance(consecutive_losses, int) or consecutive_losses < 0 or consecutive_losses >= MAX_CONSECUTIVE_LOSSES:
+        return OrderDecision(False, "Trading stopped after two consecutive losses or invalid loss count")
     if not client_order_id or client_order_id in set(recent_client_order_ids):
         return OrderDecision(False, "Missing or duplicate client order ID")
     try:
         limit = _money(limit_price, "limit_price")
         stop = _money(stop_price, "stop_price")
         risk = _money(estimated_max_loss, "estimated_max_loss")
-        daily_loss = max(Decimal("0"), -_money(abs(Decimal(str(daily_realized_pnl))), "daily_realized_pnl"))
+        pnl = _money(daily_realized_pnl, "daily_realized_pnl", allow_negative=True)
+        daily_loss = max(Decimal("0"), -pnl)
     except (ValueError, InvalidOperation):
         return OrderDecision(False, "Invalid price or risk input")
     if limit <= 0 or stop <= 0:
